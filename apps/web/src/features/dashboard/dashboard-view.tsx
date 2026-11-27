@@ -258,7 +258,7 @@ export function DashboardView() {
           <p className="mt-0.5 text-xs text-[var(--ordiq-muted)]">
             {selectedTerm.label}
             {analytics && hasSchedule
-              ? ` · showing ${analytics.candidateLabel} (${analytics.status.toLowerCase()})`
+              ? ` · showing ${analytics.candidateLabel} (${analytics.status === "CANDIDATE" ? "draft" : analytics.status.toLowerCase()})`
               : ""}
           </p>
         </div>

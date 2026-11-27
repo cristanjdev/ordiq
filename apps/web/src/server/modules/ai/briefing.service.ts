@@ -128,7 +128,7 @@ export function buildTermBriefing(termCode: string): TermBriefing {
       id: "no-schedule",
       severity: "warning",
       title: "No schedule for this term yet",
-      detail: "Generate candidate schedules to compare, then accept one.",
+      detail: "Generate the optimal schedule, review its evaluation, then accept it.",
       examples: [],
       href: "/schedules",
       actionLabel: "Open Schedules",
@@ -222,15 +222,14 @@ export function buildTermBriefing(termCode: string): TermBriefing {
   }
 
   if (sched && !accepted) {
-    const candidates = termSchedules.filter((s) => s.status === "CANDIDATE").length;
     items.push({
       id: "not-accepted",
       severity: "info",
       title: "No accepted schedule yet",
-      detail: `${plural(candidates, "candidate schedule")} ready to compare and accept.`,
+      detail: "The optimal schedule is ready to review and accept.",
       examples: [],
       href: "/schedules",
-      actionLabel: "Compare candidates",
+      actionLabel: "Review the schedule",
     });
   }
 
@@ -280,7 +279,7 @@ export function getCachedBriefingSummary(briefing: TermBriefing): BriefingSummar
 
 /** Plain summary used when no AI provider is usable. */
 export function templateSummary(b: TermBriefing): string {
-  if (!b.schedule) return "There is no schedule for this term yet. Generate candidate schedules to begin.";
+  if (!b.schedule) return "There is no schedule for this term yet. Generate the optimal schedule to begin.";
   const urgent = b.items.filter((i) => i.severity === "critical");
   const head = b.stats
     ? `${b.schedule.label} places ${b.stats.scheduledPct}% of class meetings (${b.stats.classesScheduled} of ${b.stats.totalMeetings}).`

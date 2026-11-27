@@ -26,22 +26,22 @@ const GOLDEN: Array<{ q: string; expect: RegExp }> = [
   { q: "Is there a sign up page for coordinators?", expect: /Signing in|Dean-Only|Access Control|Decision log/ },
   { q: "How do I turn off the AI assistant?", expect: /Settings page/ },
   // Scheduling workflow
-  { q: "How do I generate candidate schedules?", expect: /Schedules page|Step 2/ },
-  { q: "What is the difference between Balanced, Faculty First and Student First?", expect: /Schedules page|Step 2|optimized|Candidate preferences/ },
+  { q: "How do I generate candidate schedules?", expect: /Schedules page|Step 2|only one schedule/ },
+  { q: "What is the difference between Balanced, Faculty First and Student First?", expect: /Schedules page|Step 2|optimized|Candidate preferences|only one schedule/ },
   { q: "How do I accept a schedule as official?", expect: /Schedules page|Step 3/ },
   { q: "Why can't I accept the candidate schedule?", expect: /Schedules page|Step 3|lifecycle/i },
   { q: "Paano mag-revise ng accepted schedule?", expect: /Schedules page|lifecycle|change an accepted/i },
   { q: "How do I undo my last edit?", expect: /Schedules page/ },
   { q: "How do I waive a rule with a documented exception?", expect: /Schedules page|Step 3/ },
   { q: "Can double booking of a faculty member be waived?", expect: /Schedules page|Step 3|Hard constraints|Hard Constraints/ },
-  { q: "How do I compare the candidates side by side?", expect: /Schedules page|Step 3/ },
+  { q: "How do I compare the candidates side by side?", expect: /Schedules page|Step 3|only one schedule/ },
   // Rules
   { q: "What is HC-04?", expect: /HC-04|Hard constraints|Hard Constraints/ },
   { q: "Ano ang HC-01?", expect: /HC-01|Hard constraints|Hard Constraints/ },
   { q: "What are the soft constraints SC-01 to SC-16?", expect: /Soft constraints|Soft Objectives/ },
   { q: "Why can't I edit the hard constraints?", expect: /Rules & Preferences page|Hard/ },
   { q: "How do I add a dean directive?", expect: /Rules & Preferences page|Directive types|Dean directive/ },
-  { q: "What are locked fixed blocks for PATHFIT and GenEd?", expect: /Rules & Preferences page/ },
+  { q: "What are locked fixed blocks for PATHFIT and GenEd?", expect: /Rules & Preferences page|locked fixed blocks/ },
   { q: "How do I change the objective weights?", expect: /Rules & Preferences page|Soft constraints/ },
   { q: "What does the readiness gate check?", expect: /Rules & Preferences page|Step 1|Readiness|Data readiness/i },
   // Data
@@ -53,7 +53,7 @@ const GOLDEN: Array<{ q: string; expect: RegExp }> = [
   // Reports and portal
   { q: "How do I export the schedule to Excel for portal encoding?", expect: /Reports page|Exporting Reports/ },
   { q: "Does ORDIQ connect to the university portal?", expect: /Reports page|Exporting|Out of scope/ },
-  { q: "What reports can I download?", expect: /Reports page/ },
+  { q: "What reports can I download?", expect: /Reports page|What reports/ },
   // AI and privacy
   { q: "Are faculty names sent to the AI provider?", expect: /Privacy|Chat panel|Pseudonym/i },
   { q: "Can the chatbot accept the schedule for me?", expect: /Chat panel|Conversational AI|changing a schedule through chat/i },
@@ -123,5 +123,7 @@ ${"Filler sentence that says nothing useful. ".repeat(40)}
     expect(isDocumentationQuestion("Saan pwedeng ilipat ang OFF-CPE-1A-CPE101?")).toBe(false);
     expect(isDocumentationQuestion("Where are the conflicts in the current schedule?")).toBe(false);
     expect(isDocumentationQuestion("Why is CPE 101 unscheduled?")).toBe(false);
+    expect(isDocumentationQuestion("Instruct me how to use this system step by step")).toBe(true);
+    expect(isDocumentationQuestion("How does your system work?")).toBe(true);
   });
 });

@@ -10,6 +10,7 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   ShieldCheck,
   Sparkles,
@@ -20,6 +21,7 @@ import * as React from "react";
 import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 import { OrdiqLogo } from "@/components/ui/ordiq-logo";
 import { SkeletonBlock } from "@/components/ui/table-skeleton";
+import { canAskAgain } from "@/lib/assistant-fallback";
 import { titleCase } from "@/lib/display-labels";
 import { overlayMenu, useLastDefined, usePresence } from "@/lib/use-presence";
 import motion from "./assistant-motion.module.css";
@@ -713,9 +715,12 @@ export function ChatPane({
   const [input, setInput] = React.useState("");
   // The message being sent; `sentId` is its saved id once the server answers,
   // so the placeholder steps aside the moment the saved copy is on screen.
+  // `retryMessageId`: asking a fallback reply again; it and its question step
+  // aside while the fresh answer is on its way.
   const [pending, setPending] = React.useState<{
     prompt: string;
     conversationId: string | null;
+    retryMessageId?: string;
     sentId?: string;
   } | null>(null);
   const [error, setError] = React.useState<{ message: string; conversationId: string | null } | null>(null);
@@ -760,13 +765,14 @@ export function ChatPane({
   }, [briefingQuery.data]);
 
   const chat = useMutation({
-    mutationFn: (vars: { prompt: string; conversationId: string | null }) =>
+    mutationFn: (vars: { prompt: string; conversationId: string | null; retryMessageId?: string }) =>
       postAi<{ conversationId: string; userMessage?: { id: string }; assistantMessage?: { id: string } }>(
         {
           action: "chat",
           termCode,
           conversationId: vars.conversationId ?? undefined,
           prompt: vars.prompt,
+          retryMessageId: vars.retryMessageId,
         },
         "The assistant could not answer. Please try again.",
       ),
@@ -793,18 +799,26 @@ export function ChatPane({
         message: err instanceof Error ? err.message : "The assistant could not answer.",
         conversationId: vars.conversationId,
       });
-      if (selectedRef.current === vars.conversationId) setInput((current) => current || vars.prompt);
+      if (selectedRef.current === vars.conversationId && !vars.retryMessageId) {
+        setInput((current) => current || vars.prompt);
+      }
     },
     onSettled: () => setPending(null),
   });
 
-  const messages = conversation?.messages ?? [];
+  const allMessages = conversation?.messages ?? [];
   const pendingHere =
     pending &&
     pending.conversationId === activeId &&
-    !(pending.sentId && messages.some((m) => m.id === pending.sentId))
+    !(pending.sentId && allMessages.some((m) => m.id === pending.sentId))
       ? pending
       : null;
+  // While a fallback reply is asked again, it and its question are hidden.
+  const retryIndex = pendingHere?.retryMessageId
+    ? allMessages.findIndex((m) => m.id === pendingHere.retryMessageId)
+    : -1;
+  const messages = retryIndex > 0 ? allMessages.slice(0, retryIndex - 1) : allMessages;
+  const lastMessageId = messages.at(-1)?.id;
   const errorHere = error && error.conversationId === activeId ? error : null;
   const isEmpty = activeId === null && !pendingHere;
 
@@ -882,6 +896,14 @@ export function ChatPane({
     if (!prompt || chat.isPending) return;
     setInput("");
     chat.mutate({ prompt, conversationId: activeId });
+  };
+
+  /** Asks the question behind a built-in fallback reply again, now that the AI may be back. */
+  const askAgain = (reply: ChatMessageDto) => {
+    const index = messages.findIndex((m) => m.id === reply.id);
+    const question = messages[index - 1];
+    if (chat.isPending || !question || question.role !== "user") return;
+    chat.mutate({ prompt: question.content, conversationId: activeId, retryMessageId: reply.id });
   };
 
   const copy = async (m: ChatMessageDto) => {
@@ -1024,7 +1046,8 @@ export function ChatPane({
             }
             const revealing = m.id === revealId;
             const proposal = m.parts?.some((p) => p.kind === "proposal_card");
-            const cards = (m.parts ?? []).filter((p) => p.kind !== "proposal_card");
+            // "Source:" chips saved on older replies are no longer shown.
+          const cards = (m.parts ?? []).filter((p) => p.kind !== "proposal_card" && p.kind !== "doc_source");
             return (
               <div key={m.id} className={cn("group", revealing && motion.textIn)}>
                 <div className="min-w-0 space-y-2 text-[var(--ordiq-ink)]">
@@ -1045,6 +1068,20 @@ export function ChatPane({
                         </span>
                       ))}
                     </div>
+                  )}
+                  {!revealing && m.id === lastMessageId && canAskAgain(m) && (
+                    <button
+                      type="button"
+                      onClick={() => askAgain(m)}
+                      disabled={chat.isPending}
+                      className={cn(
+                        "flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--ordiq-maroon)] px-3 py-1 text-xs font-medium text-[var(--ordiq-maroon)] transition-colors hover:bg-[var(--ordiq-maroon)]/5 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[var(--ordiq-orange)] dark:text-[var(--ordiq-orange)]",
+                        motion.riseIn,
+                      )}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Ask the AI again
+                    </button>
                   )}
                   {!revealing && proposal && (
                     <button

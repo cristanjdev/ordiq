@@ -60,6 +60,7 @@ import {
   solverStatusLabel,
   unscheduledReasonLabel,
   weekdayLabel,
+  yearLevelLabel,
 } from "@/lib/display-labels";
 import { chipThemeFor, formatClock } from "@/features/dashboard/dashboard-data";
 import { cn } from "@/lib/utils";
@@ -235,6 +236,9 @@ export function ScheduleWorkspace() {
   const [filterText, setFilterText] = useState("");
   const [filterDay, setFilterDay] = useState<string>("ALL");
   const [filterSection, setFilterSection] = useState<string>("ALL");
+  // "ALL" or a year level ("1" to "5"): the schedule of one year level.
+  const [filterYear, setFilterYear] = useState<string>("ALL");
+  const [sectionYears, setSectionYears] = useState<Map<string, number>>(new Map());
   const [calendarLayout, setCalendarLayout] = useState<"columns" | "grid">("columns");
   const [offeringsMap, setOfferingsMap] = useState<
     Map<string, { subjectCode: string; sectionCode: string; component: string }>
@@ -253,11 +257,16 @@ export function ScheduleWorkspace() {
     setLoading(true);
     setLoadingSchedules(true);
     try {
-      const [schedulesResp, offeringsResp] = await Promise.all([
+      const [schedulesResp, offeringsResp, sectionsResp] = await Promise.all([
         fetch(`/api/v1/schedules?termCode=${encodeURIComponent(term)}`),
         fetch(`/api/v1/offerings?termCode=${encodeURIComponent(term)}`).catch(() => null),
+        fetch("/api/v1/sections").catch(() => null),
       ]);
       if (term !== termRef.current) return; // the Dean switched term meanwhile
+      if (sectionsResp && sectionsResp.ok) {
+        const secData = (await sectionsResp.json()) as { items?: Array<{ code: string; yearLevel: number }> };
+        setSectionYears(new Map((secData.items ?? []).map((s) => [s.code, s.yearLevel])));
+      }
       if (offeringsResp && offeringsResp.ok) {
         const offData = (await offeringsResp.json()) as {
           items?: Array<{ code: string; subjectCode: string; sectionCode: string; component: string }>;
@@ -300,6 +309,7 @@ export function ScheduleWorkspace() {
     setFilterText("");
     setFilterDay("ALL");
     setFilterSection("ALL");
+    setFilterYear("ALL");
     void refreshSchedules(termCode);
   }, [termCode]);
 
@@ -425,7 +435,7 @@ export function ScheduleWorkspace() {
     });
     if (resp.ok) {
       await refreshSchedules();
-      setStatusMessage("Candidate accepted for portal encoding.");
+      setStatusMessage("Schedule accepted for portal encoding.");
     } else {
       const err = (await resp.json()) as { error?: { message?: string } };
       setStatusMessage(
@@ -447,7 +457,7 @@ export function ScheduleWorkspace() {
     });
     if (resp.ok) {
       await refreshSchedules();
-      setStatusMessage("Started new candidate revision from accepted schedule.");
+      setStatusMessage("Started a new draft revision from the accepted schedule.");
     }
   }
 
@@ -457,7 +467,7 @@ export function ScheduleWorkspace() {
     return parseOfferingCode(offeringCode, termCode);
   };
 
-  const availableSections = useMemo(() => {
+  const scheduleSections = useMemo(() => {
     const set = new Set<string>();
     for (const e of activeSchedule?.entries ?? []) {
       const info = getOfferingInfo(e.offeringCode);
@@ -465,6 +475,46 @@ export function ScheduleWorkspace() {
     }
     return Array.from(set).sort();
   }, [activeSchedule?.entries, offeringsMap, termCode]);
+
+  /** Year levels that have classes in the open schedule. */
+  const availableYears = useMemo(() => {
+    const set = new Set<number>();
+    for (const sec of scheduleSections) {
+      const year = sectionYears.get(sec);
+      if (year) set.add(year);
+    }
+    return Array.from(set).sort((a, b) => a - b);
+  }, [scheduleSections, sectionYears]);
+
+  const matchesYear = (sectionCode: string) =>
+    filterYear === "ALL" || String(sectionYears.get(sectionCode) ?? "") === filterYear;
+
+  // The section list follows the chosen year level.
+  const availableSections = scheduleSections.filter(matchesYear);
+
+  const changeYear = (value: string) => {
+    setFilterYear(value);
+    if (value !== "ALL" && filterSection !== "ALL" && String(sectionYears.get(filterSection) ?? "") !== value) {
+      setFilterSection("ALL");
+    }
+  };
+
+  const yearFilter =
+    availableYears.length > 0 ? (
+      <select
+        aria-label="Filter by year level"
+        value={filterYear}
+        onChange={(e) => changeYear(e.target.value)}
+        className="h-8 rounded-md border border-[var(--ordiq-border)] bg-[var(--ordiq-surface)] px-2.5 text-xs text-[var(--ordiq-ink)] focus:outline-none"
+      >
+        <option value="ALL">All Year Levels</option>
+        {availableYears.map((y) => (
+          <option key={y} value={String(y)}>
+            {yearLevelLabel(y)}
+          </option>
+        ))}
+      </select>
+    ) : null;
 
   const conflictedOfferingCodes = useMemo(() => {
     const set = new Set<string>();
@@ -478,7 +528,8 @@ export function ScheduleWorkspace() {
   const filteredEntries = (activeSchedule?.entries ?? []).filter((e) => {
     const matchesDay = filterDay === "ALL" || e.weekday === filterDay;
     const info = getOfferingInfo(e.offeringCode);
-    const matchesSection = filterSection === "ALL" || info.sectionCode === filterSection;
+    const matchesSection =
+      (filterSection === "ALL" || info.sectionCode === filterSection) && matchesYear(info.sectionCode);
     const q = filterText.trim().toLowerCase();
     const matchesText =
       !q ||
@@ -737,6 +788,9 @@ export function ScheduleWorkspace() {
                   className="w-40 sm:w-48 bg-transparent text-xs text-[var(--ordiq-ink)] placeholder:text-[var(--ordiq-muted)] focus:outline-none"
                 />
               </div>
+
+              {/* Year Level Filter */}
+              {yearFilter}
 
               {/* Section Filter */}
               {availableSections.length > 0 && (
@@ -1049,6 +1103,22 @@ export function ScheduleWorkspace() {
                   className="w-48 sm:w-56 bg-transparent text-xs text-[var(--ordiq-ink)] placeholder:text-[var(--ordiq-muted)] focus:outline-none"
                 />
               </div>
+              {yearFilter}
+              {availableSections.length > 0 && (
+                <select
+                  aria-label="Filter by section"
+                  value={filterSection}
+                  onChange={(e) => setFilterSection(e.target.value)}
+                  className="h-8 rounded-md border border-[var(--ordiq-border)] bg-[var(--ordiq-surface)] px-2.5 text-xs text-[var(--ordiq-ink)] focus:outline-none"
+                >
+                  <option value="ALL">All Sections</option>
+                  {availableSections.map((sec) => (
+                    <option key={sec} value={sec}>
+                      Section {sec}
+                    </option>
+                  ))}
+                </select>
+              )}
               <select
                 aria-label="Filter by weekday"
                 value={filterDay}
@@ -1293,7 +1363,7 @@ export function ScheduleWorkspace() {
           setShowAcceptModal(false);
           await handleAccept();
         }}
-        title="Accept Candidate Schedule?"
+        title="Accept Schedule?"
         description={`Are you sure you want to accept "${activeSchedule?.candidateLabel ?? "Candidate"}" as the official schedule? Once accepted, this schedule will be published for portal encoding. You can create a revision later if adjustments are needed.`}
         confirmText="Accept Schedule"
         variant="default"

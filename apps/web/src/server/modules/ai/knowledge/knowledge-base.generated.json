@@ -1,6 +1,6 @@
 {
- "generatedAt": "2026-11-20T18:23:44.581Z",
- "passageCount": 208,
+ "generatedAt": "2026-11-27T12:55:03.002Z",
+ "passageCount": 217,
  "passages": [
   {
    "id": "40b66530325b",
@@ -70,7 +70,14 @@
    "source": "ORDIQ In-App Guide",
    "section": "Schedules page",
    "priority": 1.35,
-   "text": "- Generate Optimal Schedule: creates one optimal schedule for the term: the best schedule ORDIQ finds that satisfies the required rules, following the college's strict order of priority (department rules first, then faculty preferences). It is checked for conflicts against all required scheduling rules. Generating again replaces the draft; older drafts and the college's own imported schedule are kept for reports but no longer shown here. The schedule line shows its version and quality score (0 to 100: how well the scheduling priorities, the soft preferences, are met).\n- Views: an hourly schedule grid and day column cards, filterable by section, faculty, room and weekday.\n- Editing: a meeting can be moved to another day, time, room or faculty member. Each edit is validated right away and conflicts are shown with the rule explained in plain words. \"Undo Edit\" reverses the last change.\n- Check Schedule: runs the validator again on the open schedule.\n- Evaluation: the evaluation of the open schedule, in two lists. Unsatisfied Constraints: unresolved required-rule conflicts and classes that could not be scheduled, each with its reason. Possible Conflicts of Interest: things that are not rule breaks but deserve a look before accepting: faculty assigned more than their regular load, rooms holding more students than seats, waived rule exceptions, and faculty preferences the schedule could not follow.\n- Waived exceptions: a waivable rule (HC-04 to HC-16) can be overridden with a written reason. Double booking of a faculty member, room or section (HC-01, HC-02, HC-03) can never be waived.\n- Accept Schedule: makes the schedule the official one. ORDIQ only accepts a schedule with zero unwaived hard conflicts and zero unscheduled meetings. Accepting archives the previously accepted schedule for the term.\n- Start Schedule Revision: creates a new draft from the accepted schedule so it can be edited without touching the accepted version.\n- Import / Export: bring in an existing schedule or export the open one."
+   "text": "- Generate Optimal Schedule: creates one optimal schedule for the term: the best schedule ORDIQ finds that satisfies the required rules, following the college's strict order of priority (department rules first, then faculty preferences). It is checked for conflicts against all required scheduling rules. Generating again replaces the draft; older drafts and the college's own imported schedule are kept for reports but no longer shown here. The schedule line shows its version and quality score (0 to 100: how well the scheduling priorities, the soft preferences, are met).\n- Views: the Spreadsheet Grid (every class meeting in a list) and the Weekly Timetable (day columns or an hourly grid). Both can be filtered by year level, section and weekday, and searched by subject, faculty or room, so the schedule of one year level (1st Year, 2nd Year and so on) or one section can be read on its own.\n- Editing: a meeting can be moved to another day, time, room or faculty member. Each edit is validated right away and conflicts are shown with the rule explained in plain words. \"Undo Edit\" reverses the last change.\n- Check Schedule: runs the validator again on the open schedule."
+  },
+  {
+   "id": "a8df4705499a",
+   "source": "ORDIQ In-App Guide",
+   "section": "Schedules page",
+   "priority": 1.35,
+   "text": "- Evaluation: the evaluation of the open schedule, in two lists. Unsatisfied Constraints: unresolved required-rule conflicts and classes that could not be scheduled, each with its reason. Possible Conflicts of Interest: things that are not rule breaks but deserve a look before accepting: faculty assigned more than their regular load, rooms holding more students than seats, waived rule exceptions, and faculty preferences the schedule could not follow.\n- Waived exceptions: a waivable rule (HC-04 to HC-16) can be overridden with a written reason. Double booking of a faculty member, room or section (HC-01, HC-02, HC-03) can never be waived.\n- Accept Schedule: makes the schedule the official one. ORDIQ only accepts a schedule with zero unwaived hard conflicts and zero unscheduled meetings. Accepting archives the previously accepted schedule for the term.\n- Start Schedule Revision: creates a new draft from the accepted schedule so it can be edited without touching the accepted version.\n- Import / Export: bring in an existing schedule or export the open one."
   },
   {
    "id": "6ea3df9de41f",
@@ -84,7 +91,7 @@
    "source": "ORDIQ In-App Guide",
    "section": "Reports page",
    "priority": 1.35,
-   "text": "At the top of the Reports page, Schedule used in the reports picks which schedule the reports are built from. It starts on the accepted schedule; a draft candidate can be chosen instead, and its reports then carry a \"not official\" notice. Reports are grouped as follows. Class timetables: Schedule per Section, per Faculty and per Room, each grouped by section, faculty member or room in day and time order, with a filter to print just one section, faculty member or room. Load and utilization: Faculty Load and Room Utilization. Summary and compliance: College Schedule Summary, Conflicts and Exceptions (problems to fix, approved exceptions with their reasons, classes not scheduled), Data Quality and Preferences, and Candidate Comparison (the accepted schedule and all draft candidates side by side). Working files, Excel only: Portal Encoding Export and Revision History. View PDF opens a printable PDF in a new tab; Download Excel saves an .xlsx file. The Portal Encoding Export is laid out for the scheduling officer to encode manually; ORDIQ never connects to the university portal itself."
+   "text": "At the top of the Reports page, Schedule used in the reports picks which schedule the reports are built from. It starts on the accepted schedule; a draft can be chosen instead, and its reports then carry a \"not official\" notice. Reports are grouped as follows. Class timetables: Schedule per Section, per Faculty and per Room, each grouped by section, faculty member or room in day and time order, with a filter to print just one section, faculty member or room. Load and utilization: Faculty Load and Room Utilization. Summary and compliance: College Schedule Summary, Conflicts and Exceptions (problems to fix, approved exceptions with their reasons, classes not scheduled), Data Quality and Preferences, and Schedule Comparison (the accepted schedule and the term's drafts side by side). Working files, Excel only: Portal Encoding Export and Revision History. View PDF opens a printable PDF in a new tab; Download Excel saves an .xlsx file. The Portal Encoding Export is laid out for the scheduling officer to encode by hand; ORDIQ never connects to the university portal itself."
   },
   {
    "id": "ac1bb1318e65",
@@ -98,7 +105,7 @@
    "source": "ORDIQ In-App Guide",
    "section": "Chat panel",
    "priority": 1.35,
-   "text": "The chat panel answers questions about the selected term in English, Filipino or Taglish, using the live schedule data. The menu (three dots) starts a new conversation or opens a recent one. The assistant can check conflicts, summarize loads and room use, explain unscheduled classes, find alternative slots, recommend faculty, add directives, generate a new optimal schedule and propose a change. It cannot apply a proposal, accept a schedule, delete records, edit master data or create accounts; those stay with the Dean in the workspace. Faculty names are replaced with codes before anything is sent to the AI provider and restored in the reply."
+   "text": "The chat panel answers questions about the selected term in English, Filipino or Taglish, using the live schedule data. The menu (three dots) starts a new conversation or opens a recent one. The assistant can check conflicts, summarize loads and room use, explain unscheduled classes, find alternative slots, recommend faculty, add directives, generate a new optimal schedule and propose a change. It cannot apply a proposal, accept a schedule, delete records, edit master data or create accounts; those stay with the Dean in the workspace. Faculty names are replaced with codes before anything is sent to the AI provider and restored in the reply. When the AI provider cannot be reached, ORDIQ's built-in assistant answers instead and says so; the \"Ask the AI again\" button under that answer replaces it with a fresh answer from the AI once the provider is back."
   },
   {
    "id": "5be195b61043",
@@ -175,14 +182,14 @@
    "source": "ORDIQ FAQ",
    "section": "How do I create a schedule for the term?",
    "priority": 1.3,
-   "text": "Also asked: paano gumawa ng schedule, generate schedule steps, saan magsisimula, where do I start for a new term, first steps.\n\n1. Make sure the term's data is complete: faculty, subjects, sections, offerings and rooms. The Data Readiness tab on Rules & Preferences shows what is missing.\n2. Open Schedules and press Generate Optimal Schedule. ORDIQ creates one optimal schedule for the term.\n3. Open its Evaluation, fix any unsatisfied constraints (conflicts or unscheduled classes), look over the possible conflicts of interest, then accept it."
+   "text": "Also asked: paano gumawa ng schedule, generate schedule steps, saan magsisimula, where do I start for a new term, first steps.\n\n1. Make sure the term's data is complete: faculty, subjects, sections, offerings and rooms. The Data Readiness tab on Rules & Preferences shows what is missing.\n2. Open Schedules and press Generate Optimal Schedule. ORDIQ creates one optimal schedule for the term.\n3. Open its Evaluation, fix any unsatisfied constraints (conflicts or unscheduled classes), look over the possible conflicts of interest, then accept it.\n\nFor the whole process from the start of a semester, see \"How do I use ORDIQ step by step?\"."
   },
   {
    "id": "7920957a7349",
    "source": "ORDIQ FAQ",
    "section": "Why is there only one schedule? Where are the candidates?",
    "priority": 1.3,
-   "text": "Also asked: candidate A B C, Balanced Faculty First Student First, ano ang pinagkaiba ng candidates, weight profiles, compare candidates.\n\nThe college asked for one optimal schedule instead of several candidates, so the Dean can focus on understanding a single schedule. ORDIQ builds the best schedule it can find that satisfies the required rules, using the Dean's priority weights in a strict order: the department's rules and priorities first, then the faculty's own preferred days, times and rooms (SC-01, SC-04). The older Faculty First and Student First candidates are no longer generated. Each new generation replaces the draft; earlier drafts and the college's own imported schedule are kept for the reports and the evaluation."
+   "text": "Also asked: candidate A B C, Balanced Faculty First Student First, ano ang pinagkaiba ng candidates, weight profiles, compare candidates, generate three candidates, 3 candidate schedules.\n\nThe college asked for one optimal schedule instead of several candidates, so the Dean can focus on understanding a single schedule. ORDIQ builds the best schedule it can find that satisfies the required rules, using the Dean's priority weights in a strict order: the department's rules and priorities first, then the faculty's own preferred days, times and rooms (SC-01, SC-04). The older Faculty First and Student First candidates are no longer generated. Each new generation replaces the draft; earlier drafts and the college's own imported schedule are kept for the reports and the evaluation."
   },
   {
    "id": "349ee65fa892",
@@ -322,14 +329,14 @@
    "source": "ORDIQ FAQ",
    "section": "How do I export the schedule for the university portal?",
    "priority": 1.3,
-   "text": "Also asked: paano i-export, portal encoding, Excel para sa portal.\n\nOpen Reports and download the Portal Encoding Export (Excel). It is laid out for the scheduling officer to encode manually. ORDIQ never connects to the university portal directly."
+   "text": "Also asked: paano i-export, portal encoding, Excel para sa portal.\n\nOpen Reports and download the Portal Encoding Export (Excel). It is laid out for the scheduling officer to encode by hand. ORDIQ never connects to the university portal directly."
   },
   {
    "id": "43d0ff376aca",
    "source": "ORDIQ FAQ",
    "section": "What reports are available?",
    "priority": 1.3,
-   "text": "Also asked: anong reports, download PDF, print schedule, print one faculty schedule, print a section's schedule.\n\nClass timetables (Schedule per Section, per Faculty and per Room), Faculty Load, Room Utilization, College Schedule Summary, Conflicts and Exceptions, Data Quality and Preferences, Candidate Comparison, and two Excel-only working files: the Portal Encoding Export and Revision History. On the Reports page, choose the schedule at the top (the accepted one by default), then use View PDF or Download Excel on a report. To print one section, faculty member or room, pick it in the filter on that timetable card first."
+   "text": "Also asked: anong reports, download PDF, print schedule, print one faculty schedule, print a section's schedule, faculty load report, room utilization report.\n\nClass timetables (Schedule per Section, per Faculty and per Room), Faculty Load, Room Utilization, College Schedule Summary, Conflicts and Exceptions, Data Quality and Preferences, Schedule Comparison, and two Excel-only working files: the Portal Encoding Export and Revision History. On the Reports page, choose the schedule at the top (the accepted one by default), then use View PDF or Download Excel on a report. To print one section, faculty member or room, pick it in the filter on that timetable card first."
   },
   {
    "id": "ce1fbeeb74de",
@@ -372,6 +379,48 @@
    "section": "What is ORDIQ?",
    "priority": 1.3,
    "text": "Also asked: ano ang ORDIQ, what does the system do, purpose.\n\nORDIQ (\"Order Meets Intelligence\") is the class scheduling and resource allocation system of the MSEUF College of Engineering. It builds the optimal schedule with a constraint solver, checks every schedule with an independent validator, recommends faculty with machine learning, and offers a chat assistant in English, Filipino and Taglish. The Dean makes every final decision."
+  },
+  {
+   "id": "5c5c3266eb0d",
+   "source": "ORDIQ FAQ",
+   "section": "How does ORDIQ work?",
+   "priority": 1.3,
+   "text": "Also asked: how does your system work, how does the system work, paano gumagana ang ORDIQ, paano gumagana ang system, explain the system, process ng system, overview.\n\nORDIQ turns the college's term data into one optimal class schedule, checks it, and explains what it could not satisfy. The Dean makes every final decision."
+  },
+  {
+   "id": "b8eacf007ad0",
+   "source": "ORDIQ FAQ",
+   "section": "How does ORDIQ work?",
+   "priority": 1.3,
+   "text": "1. Term data: faculty (availability, qualifications, preferences and load limits), subjects, student sections with their student counts, course offerings and rooms are entered on their pages or imported from the Excel workbook. The Data Readiness check blocks generation while critical data is missing.\n2. Rules: every schedule must meet 16 required rules (HC-01 to HC-16), such as no double booking of a faculty member, room or section, rooms large enough for the section, faculty availability and maximum load. Sixteen scheduling priorities (SC-01 to SC-16) are followed as far as possible, in a strict order: the department's rules and priorities first, then the faculty's preferred days, times and rooms. The Dean adds directives and adjusts the priority weights on Rules & Preferences.\n3. Generation: Generate Optimal Schedule runs a constraint solver (Google OR-Tools CP-SAT). It places each class meeting on a day, time and room with a qualified faculty member, with the fewest priority penalties it can find.\n4. Checking: an independent validator rechecks the schedule against all 16 required rules. The Evaluation lists the unsatisfied constraints (conflicts and unscheduled classes) and the possible conflicts of interest (overloaded faculty, rooms over capacity, waived exceptions and unmet faculty preferences).\n5. Review and acceptance: the Dean reads the schedule by year level, section or weekday, edits meetings (each edit is checked at once) and accepts the schedule when no unresolved conflict or unscheduled class remains.\n6. Output: Reports produce PDF and Excel timetables and summaries, and the Portal Encoding Export, which the scheduling officer encodes in the university portal by hand. ORDIQ never connects to the portal itself."
+  },
+  {
+   "id": "e523d385f90a",
+   "source": "ORDIQ FAQ",
+   "section": "How does ORDIQ work?",
+   "priority": 1.3,
+   "text": "Alongside these, a machine learning model (logistic regression) recommends best-fit faculty for a subject, and the AI Assistant answers questions about the term in English, Filipino and Taglish. Faculty names are replaced with codes before anything is sent to the AI provider."
+  },
+  {
+   "id": "d1785b7fb3ca",
+   "source": "ORDIQ FAQ",
+   "section": "How do I use ORDIQ step by step?",
+   "priority": 1.3,
+   "text": "Also asked: instruct me how to use this system step by step, how to use the system, paano gamitin ang ORDIQ, paano gamitin ang system, step by step guide, user guide, tutorial, getting started, saan magsisimula."
+  },
+  {
+   "id": "616c7ed93f56",
+   "source": "ORDIQ FAQ",
+   "section": "How do I use ORDIQ step by step?",
+   "priority": 1.3,
+   "text": "1. Choose the semester in the term selector at the top. To start a new semester, choose \"+ Add new semester…\" at the end of that list.\n2. Enter or update the term's data on Faculty (availability, qualifications, preferences), Courses & Sections (subjects, student sections, course offerings) and Rooms & Laboratories. Each page can also import the official Excel workbook; the import is checked before anything is saved.\n3. Open Rules & Preferences. On the Data Readiness tab, fix any critical gaps. Then review the Priority Weights, Dean Directives and Locked Fixed Blocks.\n4. Open Schedules and press Generate Optimal Schedule. ORDIQ builds one optimal schedule for the term and opens its Evaluation.\n5. Work through the Evaluation. Fix unresolved conflicts and unscheduled classes by moving meetings in the Spreadsheet Grid or Weekly Timetable, or record a waived exception with a written reason where the rule allows it. Look over the possible conflicts of interest. The Year Level and Section filters show the schedule of one year level or one section at a time.\n6. Press Accept Schedule once no unresolved conflict or unscheduled class remains. It becomes the term's official schedule in ORDIQ.\n7. Open Reports to print the timetables per section, faculty member and room, and give the Portal Encoding Export to the scheduling officer to encode in the university portal."
+  },
+  {
+   "id": "97558264a179",
+   "source": "ORDIQ FAQ",
+   "section": "How do I use ORDIQ step by step?",
+   "priority": 1.3,
+   "text": "The AI Assistant can help at any step: ask it about conflicts, faculty loads, rooms or unscheduled classes, or ask it to propose a change for the Dean to apply."
   },
   {
    "id": "43a6e8c4e226",
@@ -514,53 +563,67 @@
    "text": "Also asked: student preferences, survey preferences.\n\nStudent-focused scheduling priorities: SC-09 avoid evening classes for lower-year sections; since the college made this a required rule (HC-16), SC-09 only matters where the Dean waived that rule. SC-10 give lower-year sections priority. SC-11 keep laboratories away from late hours. SC-12 spread major and mathematics subjects across days. SC-13 keep a break between long back-to-back classes. SC-14 avoid a late class followed by an early class the next day. SC-15 place PATHFIT late in the day or before a vacant period. SC-16 limit very early starts. Each needs approval before it counts, and some pull against each other."
   },
   {
-   "id": "75edd77b3785",
+   "id": "3ddeded02046",
    "source": "Dean User Guide",
    "section": "Dean User Guide",
    "priority": 1.15,
-   "text": "System: ORDIQ (\"Order Meets Intelligence\")  \nTarget Users: Dean of the College of Engineering (System Operator) & Scheduling Officer (Portal Encoder)"
+   "text": "System: ORDIQ (\"Order Meets Intelligence\"): Intelligent Class Scheduling and Resource Allocation\nTarget Users: Dean of the College of Engineering (System Operator) & Scheduling Officer (Portal Encoder)"
   },
   {
-   "id": "7f5b58e604ec",
+   "id": "0cf9e010526d",
    "source": "Dean User Guide",
-   "section": "1. Logging In (Dean-Only Access)",
+   "section": "1. Signing In (Dean-Only Access)",
    "priority": 1.15,
-   "text": "1. Navigate to `/login`.\n2. Enter your Dean email (`[email removed]`), password, and the 6-digit TOTP Authenticator code from your mobile authenticator app.\n3. Keep your single-use recovery codes in a secure offline location."
+   "text": "1. Open the ORDIQ sign-in page and enter the Dean username or email and the password.\n2. If two-factor authentication is on, enter the 6-digit code from Google Authenticator (or another authenticator app). The first sign-in shows a QR code to scan and single-use recovery codes to keep offline.\n3. Only the Dean has an account; there is no sign-up page."
   },
   {
-   "id": "d9045443757b",
+   "id": "ac0f474e3f3d",
    "source": "Dean User Guide",
-   "section": "2. Step-by-Step Scheduling Workflow › Step 1: Import or Update Term Master Data",
+   "section": "2. Step-by-Step Scheduling Workflow",
    "priority": 1.15,
-   "text": "1. Open Faculty, Courses & Sections, Rooms & Laboratories, or Rules & Preferences from the left sidebar.\n2. Download the official template (`templates/ordiq-data-gathering-workbook.xlsx`) or upload your completed `.xlsx` workbook.\n3. ORDIQ runs a dry-run validation first, reporting any row/column errors in plain language before committing atomically.\n4. Review the ISO/IEC 25012 Data Readiness Card (Completeness, Accuracy, Consistency, Currentness). Critical gaps block schedule generation until resolved."
+   "text": "ORDIQ generates one optimal schedule per term, with an evaluation of what it could not satisfy. It no longer generates three candidate schedules (Balanced, Faculty First, Student First); that was the original study design."
   },
   {
-   "id": "969987d58b8b",
+   "id": "5dc88c6bd08c",
    "source": "Dean User Guide",
-   "section": "2. Step-by-Step Scheduling Workflow › Step 2: Check Existing Schedule or Generate Candidates",
+   "section": "2. Step-by-Step Scheduling Workflow › Step 1: Choose or Add the Semester",
    "priority": 1.15,
-   "text": "1. Open Schedules (`/schedules`).\n2. Click Generate 3 Candidates (CP-SAT) to produce three optimized candidate schedules:\n   - Candidate A — Balanced (`BALANCED`)\n   - Candidate B — Faculty First (`FACULTY_FIRST`)\n   - Candidate C — Student First (`STUDENT_FIRST`)\n3. Every candidate is independently re-validated by the Python validator against `HC-01` through `HC-16`."
+   "text": "1. Choose the semester in the term selector at the top of the screen.\n2. To start a new semester, choose + Add new semester… at the end of that list. It is filled in as the semester after the latest one and starts as a Draft."
   },
   {
-   "id": "2633c880a108",
+   "id": "fd4181895d80",
    "source": "Dean User Guide",
-   "section": "2. Step-by-Step Scheduling Workflow › Step 3: Review, Edit, Waive, or Compare",
+   "section": "2. Step-by-Step Scheduling Workflow › Step 2: Enter or Import the Term Data",
    "priority": 1.15,
-   "text": "1. Switch between the Spreadsheet Grid, Weekly Timetable Calendar (filtered by Section, Faculty, or Room), and Side-by-Side Candidate Comparison.\n2. Click Pin/Unpin on any entry you want to lock in place before regenerating.\n3. If a waivable rule (`HC-04` to `HC-16`) requires an administrative override, record a Documented Exception (`D-18`) with a written justification. Core double-booking rules (`HC-01` Faculty, `HC-02` Room, `HC-03` Section) can never be waived.\n4. Click Accept Candidate for Portal Encoding once `0` unwaived hard conflicts and `0` unscheduled meetings remain."
+   "text": "1. Open Faculty, Courses & Sections and Rooms & Laboratories from the left sidebar.\n2. Enter records on each page, or import the official Excel workbook (`templates/ordiq-data-gathering-workbook.xlsx`). ORDIQ checks an import first (a dry run) and reports every row or column problem in plain words before anything is saved.\n3. On Rules & Preferences › Data Readiness, fix any critical gaps. They block schedule generation until resolved.\n4. Review Priority Weights, Dean Directives and Locked Fixed Blocks on the same page."
   },
   {
-   "id": "6f4b595df58a",
+   "id": "6fcb55b30b11",
    "source": "Dean User Guide",
-   "section": "3. Using the Conversational AI Assistant (English, Filipino & Taglish)",
+   "section": "2. Step-by-Step Scheduling Workflow › Step 3: Generate the Optimal Schedule",
    "priority": 1.15,
-   "text": "Open the persistent right panel or `/assistant` to give instructions in English, Filipino, or Taglish:\n- *\"Check schedule conflicts for Engr. Maria Clara Santos\"*\n- *\"Kumusta ang room utilization at lab usage natin?\"*\n- *\"Sino ang bagay magturo ng CPE-101 ayon sa specialization?\"*\n- *\"Huwag bigyan ng early class si Engr. Maria Clara Santos tuwing Lunes\"*\n- *\"Propose a change to move offering OFF-CPE-1A-CPE101 to Wednesday\"*\n\n> Important Boundary: The AI Assistant can never apply a proposal, accept a schedule, or delete data on its own. When it creates a Change Proposal Card, click Apply or Reject to confirm."
+   "text": "1. Open Schedules and press Generate Optimal Schedule.\n2. ORDIQ builds the best schedule it can find that satisfies the required rules (`HC-01` to `HC-16`), following the college's strict order of priority: department rules first, then faculty preferences. An independent validator rechecks it.\n3. The Evaluation opens with two lists: Unsatisfied Constraints (unresolved conflicts and unscheduled classes) and Possible Conflicts of Interest (overloaded faculty, rooms over capacity, waived exceptions and unmet faculty preferences)."
   },
   {
-   "id": "9d834ccb80eb",
+   "id": "4f5050f0a407",
+   "source": "Dean User Guide",
+   "section": "2. Step-by-Step Scheduling Workflow › Step 4: Review, Edit and Accept",
+   "priority": 1.15,
+   "text": "1. Read the schedule in the Spreadsheet Grid or the Weekly Timetable. Filter by Year Level, Section or weekday to see one year level or one section at a time.\n2. Move a meeting to another day, time, room or faculty member; each edit is validated at once. Pin entries to keep them in place when generating again.\n3. Where a waivable rule (`HC-04` to `HC-16`) needs an override, record a waived exception with a written reason. Double booking of a faculty member, room or section (`HC-01`, `HC-02`, `HC-03`) can never be waived.\n4. Press Accept Schedule once no unresolved conflict and no unscheduled class remain. It becomes the term's official schedule in ORDIQ."
+  },
+  {
+   "id": "2376cfeb0857",
+   "source": "Dean User Guide",
+   "section": "3. Using the AI Assistant (English, Filipino & Taglish)",
+   "priority": 1.15,
+   "text": "Open the chat from the round ORDIQ button at the bottom right, or the AI Assistant page. Examples:\n- *\"Check schedule conflicts for Engr. Maria Clara Santos\"*\n- *\"Kumusta ang room utilization at lab usage natin?\"*\n- *\"Sino ang bagay magturo ng CPE-101 ayon sa specialization?\"*\n- *\"Huwag bigyan ng early class si Engr. Maria Clara Santos tuwing Lunes\"*\n- *\"Propose a change to move offering OFF-CPE-1A-CPE101 to Wednesday\"*\n\n> Important Boundary: The AI Assistant can never apply a proposal, accept a schedule, or delete data on its own. When it creates a Change Proposal, the Dean clicks Apply or Reject on AI Assistant › Proposals."
+  },
+  {
+   "id": "3e0cb59151de",
    "source": "Dean User Guide",
    "section": "4. Exporting Reports & Manual Portal Encoding (`Q-14`)",
    "priority": 1.15,
-   "text": "1. Open Reports (`/reports`).\n2. Export printable PDF or Excel (`.xlsx`) reports per Section, Faculty, Room, Load Summary, Conflicts & Exceptions, or Candidate Comparison.\n3. For the Scheduling Officer: export Portal Encoding Export (`.xlsx`), which formats `TermCode`, `SectionCode`, `SubjectCode`, `Component`, `DayCode`, `StartTime`, `EndTime`, `RoomCode`, and `FacultyName` for manual encoding into the MSEUF portal."
+   "text": "1. Open Reports and choose the schedule the reports are built from (the accepted schedule by default; a draft carries a \"not official\" notice).\n2. View as PDF or download Excel (`.xlsx`): Schedule per Section, per Faculty and per Room; Faculty Load; Room Utilization; College Schedule Summary; Conflicts and Exceptions; Data Quality and Preferences; Schedule Comparison.\n3. For the Scheduling Officer: download the Portal Encoding Export (`.xlsx`), which lists `TermCode`, `SectionCode`, `SubjectCode`, `Component`, `DayCode`, `StartTime`, `EndTime`, `RoomCode` and `FacultyName` for encoding by hand into the MSEUF portal. ORDIQ never connects to the portal itself."
   },
   {
    "id": "43fd64ebedea",

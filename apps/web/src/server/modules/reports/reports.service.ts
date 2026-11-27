@@ -55,7 +55,7 @@ export interface ReportExportResult {
   };
 }
 
-export const CANDIDATE_WATERMARK = "CANDIDATE SCHEDULE — NOT OFFICIAL — NOT FOR STUDENT RELEASE";
+export const CANDIDATE_WATERMARK = "DRAFT SCHEDULE — NOT OFFICIAL — NOT FOR STUDENT RELEASE";
 
 /**
  * Generate any of the 11 required Phase 6 reports as a printable PDF or an

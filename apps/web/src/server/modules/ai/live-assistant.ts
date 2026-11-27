@@ -43,7 +43,7 @@ const TOOL_DESCRIPTIONS: Record<AiToolName, string> = {
   check_conflicts:
     "Run the independent validator on a schedule and list hard-constraint violations, optionally filtered by faculty, room or section.",
   compare_candidates:
-    "Compare two candidate schedules side by side (quality, conflicts, unscheduled meetings). Defaults to the first two candidates of the term.",
+    "Compare two schedules of the term side by side (quality, conflicts, unscheduled meetings), for example the accepted schedule and the latest optimal schedule.",
   get_schedule_summary:
     "Headline metrics of a schedule: meetings placed, hard conflicts, quality score, room utilization.",
   get_entries:
@@ -58,7 +58,7 @@ const TOOL_DESCRIPTIONS: Record<AiToolName, string> = {
   add_directive:
     "Add a scheduling directive (a rule for the next generation run). It does not change any existing schedule.",
   generate_schedule:
-    "Run the solver to produce new candidate schedules. Candidates are never official until the Dean accepts one in the workspace.",
+    "Generate the term's optimal schedule (one solver run, up to about a minute). It stays a draft until the Dean accepts it on the Schedules page.",
   propose_change:
     "Create a change proposal for one meeting (new day, start, room or faculty). The validator checks it; only the Dean can apply it.",
 };
@@ -78,6 +78,8 @@ How to use the reference documentation:
 - Answer questions about how ORDIQ works (screens, steps, rules HC-01 to HC-16 and SC-01 to SC-16, settings, privacy, reports, the study itself) from these excerpts only. Do not add steps, buttons, limits or features that the excerpts do not state.
 - Name where to go using the page and section, for example "Settings › Sign-in security" or "Rules & Preferences › Dean Directives".
 - When excerpts disagree, follow the "ORDIQ In-App Guide" and the "ORDIQ FAQ"; they describe the current screens.
+- The "Research Manuscript" and the "Implementation Plan" describe the original study design, including three candidate schedules (Balanced, Faculty First, Student First). The current system generates one optimal schedule with an Evaluation instead. Describe the current system unless the Dean asks about the study itself.
+- Name pages and tabs as they appear in the sidebar; never give web addresses or paths such as /schedules.
 - Never take this term's figures from the documents; call the tools for any count, name or metric of the term.
 - If the excerpts and the tools do not cover the question, say that ORDIQ's documents do not cover it and suggest who or where to ask, instead of guessing.
 - Answer naturally; do not mention "excerpts", "reference documentation" or numbered sources.`
@@ -95,9 +97,9 @@ How to answer:
 - Call tools for any figure you report. Never estimate or invent schedule metrics, counts or names.
 - Reply in the Dean's language (English, Filipino or Taglish). Use a professional, respectful and calm tone, as a capable staff assistant would; no slang, emojis or exclamation marks.
 - Lead with the direct answer in one sentence. For a how-to question, follow with short numbered steps. Keep most replies under about 120 words unless the Dean asks for detail.
-- If a question is ambiguous (for example which faculty member, section or candidate), ask one short clarifying question instead of guessing.
+- If a question is ambiguous (for example which faculty member, section or schedule), ask one short clarifying question instead of guessing.
 - When you are not certain, say so and point to the page where the Dean can confirm.
-- After propose_change, say the Dean must Apply or Reject the proposal card. After generate_schedule, say the candidates are ready to review in the Schedule Workspace.
+- After propose_change, say the Dean must Apply or Reject the proposal card. After generate_schedule, say the optimal schedule and its Evaluation are ready to review on the Schedules page.
 - If a request needs a write you cannot do, say so and point to the workspace.${reference}`;
 }
 

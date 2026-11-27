@@ -554,9 +554,9 @@ function candidateComparison(ctx: ReportContext): ReportContent {
     .sort((a, b) => a.issues - b.issues || (b.s.qualityScore ?? 0) - (a.s.qualityScore ?? 0))[0];
   const rows = scored.map((x) => x.row);
   return {
-    title: "Candidate Comparison",
+    title: "Schedule Comparison",
     intro:
-      "The accepted schedule and every draft candidate for this term, side by side. A schedule can be accepted only with no unresolved conflicts and every class scheduled; among the rest, a higher quality score means more preferences are met. Archived schedules (earlier accepted versions) are left out.",
+      "The accepted schedule and every draft for this term, side by side. A schedule can be accepted only with no unresolved conflicts and every class scheduled; among the rest, a higher quality score means more preferences are met. Archived schedules (earlier accepted versions) are left out.",
     summary: [
       { label: "Schedules compared", value: String(scored.length) },
       {

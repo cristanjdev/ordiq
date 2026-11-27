@@ -156,12 +156,12 @@ describe("Phase 6 (Dashboard, Analytics & Reports) & Phase 7 (Evaluation & Secur
       .getSheetValues()
       .map((r) => JSON.stringify(r))
       .join(" ");
-    expect(sheetText).toContain("CANDIDATE SCHEDULE — NOT OFFICIAL");
+    expect(sheetText).toContain("DRAFT SCHEDULE — NOT OFFICIAL");
 
     // Assert PDF export is valid printable PDF 1.4 with watermark
     const pdfString = pdfExport.buffer.toString("utf8");
     expect(pdfString.startsWith("%PDF-1.4")).toBe(true);
-    expect(pdfString).toContain("CANDIDATE SCHEDULE");
+    expect(pdfString).toContain("DRAFT SCHEDULE");
     expect(pdfString.trim().endsWith("%%EOF")).toBe(true);
 
     // Assert all 11 report types export in XLSX without error and are audited

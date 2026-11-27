@@ -58,9 +58,11 @@ Also asked: paano gumawa ng schedule, generate schedule steps, saan magsisimula,
 2. Open Schedules and press Generate Optimal Schedule. ORDIQ creates one optimal schedule for the term.
 3. Open its Evaluation, fix any unsatisfied constraints (conflicts or unscheduled classes), look over the possible conflicts of interest, then accept it.
 
+For the whole process from the start of a semester, see "How do I use ORDIQ step by step?".
+
 ## Why is there only one schedule? Where are the candidates?
 
-Also asked: candidate A B C, Balanced Faculty First Student First, ano ang pinagkaiba ng candidates, weight profiles, compare candidates.
+Also asked: candidate A B C, Balanced Faculty First Student First, ano ang pinagkaiba ng candidates, weight profiles, compare candidates, generate three candidates, 3 candidate schedules.
 
 The college asked for one optimal schedule instead of several candidates, so the Dean can focus on understanding a single schedule. ORDIQ builds the best schedule it can find that satisfies the required rules, using the Dean's priority weights in a strict order: the department's rules and priorities first, then the faculty's own preferred days, times and rooms (SC-01, SC-04). The older Faculty First and Student First candidates are no longer generated. Each new generation replaces the draft; earlier drafts and the college's own imported schedule are kept for the reports and the evaluation.
 
@@ -182,13 +184,13 @@ No. Before anything leaves ORDIQ, faculty names are replaced with codes such as 
 
 Also asked: paano i-export, portal encoding, Excel para sa portal.
 
-Open Reports and download the Portal Encoding Export (Excel). It is laid out for the scheduling officer to encode manually. ORDIQ never connects to the university portal directly.
+Open Reports and download the Portal Encoding Export (Excel). It is laid out for the scheduling officer to encode by hand. ORDIQ never connects to the university portal directly.
 
 ## What reports are available?
 
-Also asked: anong reports, download PDF, print schedule, print one faculty schedule, print a section's schedule.
+Also asked: anong reports, download PDF, print schedule, print one faculty schedule, print a section's schedule, faculty load report, room utilization report.
 
-Class timetables (Schedule per Section, per Faculty and per Room), Faculty Load, Room Utilization, College Schedule Summary, Conflicts and Exceptions, Data Quality and Preferences, Candidate Comparison, and two Excel-only working files: the Portal Encoding Export and Revision History. On the Reports page, choose the schedule at the top (the accepted one by default), then use View PDF or Download Excel on a report. To print one section, faculty member or room, pick it in the filter on that timetable card first.
+Class timetables (Schedule per Section, per Faculty and per Room), Faculty Load, Room Utilization, College Schedule Summary, Conflicts and Exceptions, Data Quality and Preferences, Schedule Comparison, and two Excel-only working files: the Portal Encoding Export and Revision History. On the Reports page, choose the schedule at the top (the accepted one by default), then use View PDF or Download Excel on a report. To print one section, faculty member or room, pick it in the filter on that timetable card first.
 
 ## How is Faculty Load Balance calculated?
 
@@ -225,6 +227,35 @@ Only the Dean signs in. Program coordinators and the scheduling officer work fro
 Also asked: ano ang ORDIQ, what does the system do, purpose.
 
 ORDIQ ("Order Meets Intelligence") is the class scheduling and resource allocation system of the MSEUF College of Engineering. It builds the optimal schedule with a constraint solver, checks every schedule with an independent validator, recommends faculty with machine learning, and offers a chat assistant in English, Filipino and Taglish. The Dean makes every final decision.
+
+## How does ORDIQ work?
+
+Also asked: how does your system work, how does the system work, paano gumagana ang ORDIQ, paano gumagana ang system, explain the system, process ng system, overview.
+
+ORDIQ turns the college's term data into one optimal class schedule, checks it, and explains what it could not satisfy. The Dean makes every final decision.
+
+1. **Term data:** faculty (availability, qualifications, preferences and load limits), subjects, student sections with their student counts, course offerings and rooms are entered on their pages or imported from the Excel workbook. The Data Readiness check blocks generation while critical data is missing.
+2. **Rules:** every schedule must meet 16 required rules (HC-01 to HC-16), such as no double booking of a faculty member, room or section, rooms large enough for the section, faculty availability and maximum load. Sixteen scheduling priorities (SC-01 to SC-16) are followed as far as possible, in a strict order: the department's rules and priorities first, then the faculty's preferred days, times and rooms. The Dean adds directives and adjusts the priority weights on Rules & Preferences.
+3. **Generation:** Generate Optimal Schedule runs a constraint solver (Google OR-Tools CP-SAT). It places each class meeting on a day, time and room with a qualified faculty member, with the fewest priority penalties it can find.
+4. **Checking:** an independent validator rechecks the schedule against all 16 required rules. The Evaluation lists the unsatisfied constraints (conflicts and unscheduled classes) and the possible conflicts of interest (overloaded faculty, rooms over capacity, waived exceptions and unmet faculty preferences).
+5. **Review and acceptance:** the Dean reads the schedule by year level, section or weekday, edits meetings (each edit is checked at once) and accepts the schedule when no unresolved conflict or unscheduled class remains.
+6. **Output:** Reports produce PDF and Excel timetables and summaries, and the Portal Encoding Export, which the scheduling officer encodes in the university portal by hand. ORDIQ never connects to the portal itself.
+
+Alongside these, a machine learning model (logistic regression) recommends best-fit faculty for a subject, and the AI Assistant answers questions about the term in English, Filipino and Taglish. Faculty names are replaced with codes before anything is sent to the AI provider.
+
+## How do I use ORDIQ step by step?
+
+Also asked: instruct me how to use this system step by step, how to use the system, paano gamitin ang ORDIQ, paano gamitin ang system, step by step guide, user guide, tutorial, getting started, saan magsisimula.
+
+1. Choose the semester in the term selector at the top. To start a new semester, choose "+ Add new semester…" at the end of that list.
+2. Enter or update the term's data on Faculty (availability, qualifications, preferences), Courses & Sections (subjects, student sections, course offerings) and Rooms & Laboratories. Each page can also import the official Excel workbook; the import is checked before anything is saved.
+3. Open Rules & Preferences. On the Data Readiness tab, fix any critical gaps. Then review the Priority Weights, Dean Directives and Locked Fixed Blocks.
+4. Open Schedules and press Generate Optimal Schedule. ORDIQ builds one optimal schedule for the term and opens its Evaluation.
+5. Work through the Evaluation. Fix unresolved conflicts and unscheduled classes by moving meetings in the Spreadsheet Grid or Weekly Timetable, or record a waived exception with a written reason where the rule allows it. Look over the possible conflicts of interest. The Year Level and Section filters show the schedule of one year level or one section at a time.
+6. Press Accept Schedule once no unresolved conflict or unscheduled class remains. It becomes the term's official schedule in ORDIQ.
+7. Open Reports to print the timetables per section, faculty member and room, and give the Portal Encoding Export to the scheduling officer to encode in the university portal.
+
+The AI Assistant can help at any step: ask it about conflicts, faculty loads, rooms or unscheduled classes, or ask it to propose a change for the Dean to apply.
 
 ## What are the hard constraints?
 

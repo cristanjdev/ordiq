@@ -21,6 +21,8 @@ const aiActionSchema = z.discriminatedUnion("action", [
     scheduleId: z.string().optional(),
     prompt: z.string().min(1),
     provider: z.enum(["openai", "anthropic", "gemini", "ollama"]).optional(),
+    /** Ask again: the built-in fallback reply to replace with a fresh answer. */
+    retryMessageId: z.string().min(1).optional(),
   }),
   z.object({
     action: z.literal("review_proposal"),
@@ -111,6 +113,7 @@ export const POST = withDeanRoute(async (req, ctx) => {
         scheduleId: body.scheduleId,
         prompt: body.prompt,
         provider: body.provider,
+        retryMessageId: body.retryMessageId,
         actor: ctx.user.username,
       });
       return NextResponse.json(turn);

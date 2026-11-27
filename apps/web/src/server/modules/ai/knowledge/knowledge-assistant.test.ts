@@ -90,14 +90,14 @@ describe("assistant documentation knowledge", () => {
     expect(result.knowledgeHits).toHaveLength(0);
   });
 
-  it("answers how-to questions from the docs without a provider, and names the source", async () => {
+  it("answers how-to questions from the docs without a provider, naming the source in the text", async () => {
     const res = await runAiAssistantTurn({ termCode: TERM, prompt: "How do I accept a schedule as official?" });
     expect(res.refused).toBe(false);
     expect(res.invokedTool).toBeNull();
     expect(res.assistantMessage.content).toMatch(/accept/i);
-    expect(res.assistantMessage.parts).toEqual(
-      expect.arrayContaining([expect.objectContaining({ kind: "doc_source" })]),
-    );
+    expect(res.assistantMessage.content).toMatch(/^From the /);
+    // No separate "Source:" chip.
+    expect(res.assistantMessage.parts).toEqual([]);
   });
 
   it("still uses the tools for data questions", async () => {

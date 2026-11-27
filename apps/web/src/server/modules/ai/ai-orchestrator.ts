@@ -1,5 +1,6 @@
 import type { Weekday } from "@ordiq/contracts";
 import { withAudit } from "../../platform/audit";
+import { canAskAgain, PROVIDER_FALLBACK_NOTE, withoutFallbackNote } from "@/lib/assistant-fallback";
 import { AppError } from "../../platform/errors";
 import { logger } from "../../platform/logger";
 import { runLiveAssistantTurn } from "./live-assistant";
@@ -33,8 +34,10 @@ export const SYSTEM_PROMPT_V1 = `You are the ORDIQ Scheduling Assistant for the 
 Capabilities & Boundaries:
 1. You assist the Dean in English, Filipino, and Taglish.
 2. Faculty names are pseudonymized as ALIAS-XXX. Refer to faculty using their ALIAS-XXX code so the Privacy Gateway restores their real names for the Dean.
-3. You may ONLY invoke the 14 approved read and candidate tools (get_data_readiness, check_conflicts, compare_candidates, get_schedule_summary, get_entries, get_unscheduled, get_unmet_preferences, get_faculty_load, get_room_utilization, find_alternative_slots, get_recommendations, add_directive, generate_schedule, propose_change).
-4. You have NO ability and NO tool to apply a proposal, accept an official schedule, delete any record, edit master data, create user accounts, forecast enrollment, or process individual student records. Always refuse such requests clearly and explain that the Dean must confirm changes through the workspace UI.`;
+3. You may ONLY invoke the 14 approved read and draft tools (get_data_readiness, check_conflicts, compare_candidates, get_schedule_summary, get_entries, get_unscheduled, get_unmet_preferences, get_faculty_load, get_room_utilization, find_alternative_slots, get_recommendations, add_directive, generate_schedule, propose_change).
+4. You have NO ability and NO tool to apply a proposal, accept an official schedule, delete any record, edit master data, create user accounts, forecast enrollment, or process individual student records. Always refuse such requests clearly and explain that the Dean must confirm changes through the workspace UI.
+5. ORDIQ generates ONE optimal schedule per term (the Generate Optimal Schedule button on the Schedules page) and shows its Evaluation. It no longer generates three candidate schedules (Balanced, Faculty First, Student First); never describe candidates or a candidate comparison as part of the current system.
+6. Refer to pages by their sidebar names (Dashboard, Faculty, Courses & Sections, Rooms & Laboratories, Schedules, Rules & Preferences, Reports, AI Assistant, Settings) and tabs, never by a web address or path such as /schedules.`;
 
 export interface ChatTurnInput {
   termCode: string;
@@ -44,6 +47,12 @@ export interface ChatTurnInput {
   provider?: LlmProvider;
   simulateProviderFailure?: boolean;
   actor?: string;
+  /**
+   * Ask again: the id of the latest reply, given by the built-in assistant
+   * because the provider failed. That reply and its question are replaced by
+   * a fresh answer to the same question (`prompt` is then ignored).
+   */
+  retryMessageId?: string;
 }
 
 export interface ChatTurnResponse {
@@ -495,7 +504,7 @@ function synthesizeReplyFromToolResult(
         candidateB?: { candidateLabel: string; qualityScore: number };
       };
       if (!comp.candidateA || !comp.candidateB) {
-        return "Need at least two candidate schedules in this term to run a side-by-side comparison.";
+        return "A comparison needs two schedules in this term, for example the accepted schedule and a newer optimal schedule.";
       }
       return `Compared ${comp.candidateA.candidateLabel} (Quality ${comp.candidateA.qualityScore}) against ${comp.candidateB.candidateLabel} (Quality ${comp.candidateB.qualityScore}). Both candidates remain non-official until accepted by the Dean.`;
     }
@@ -585,14 +594,14 @@ function synthesizeReplyFromToolResult(
       const alias = d.facultyCode
         ? state.faculty.get(d.facultyCode)?.alias ?? d.facultyCode
         : "college rule";
-      return `Added candidate scheduling directive (${d.type}) for ${alias}${d.weekday ? ` on ${d.weekday}` : ""}. Re-generate candidates to apply it.`;
+      return `Added a scheduling directive (${d.type}) for ${alias}${d.weekday ? ` on ${d.weekday}` : ""}. Generate the optimal schedule again to apply it.`;
     }
     case "generate_schedule": {
       const g = toolResult.rawResult as {
         candidateScheduleIds: string[];
         status: string;
       };
-      return `Started schedule generation and produced ${g.candidateScheduleIds.length} validated candidate schedule(s) (${g.status}). Please review them in the Schedule Workspace.`;
+      return `Generated the optimal schedule (${g.status}). Review it and its Evaluation on the Schedules page; it becomes official only when the Dean accepts it.`;
     }
     case "propose_change": {
       const p = toolResult.rawResult as {
@@ -615,14 +624,17 @@ function synthesizeReplyFromToolResult(
  * 5. Stream de-pseudonymized reply back to the Dean with real faculty names restored
  */
 export async function runAiAssistantTurn(
-  input: ChatTurnInput,
+  request: ChatTurnInput,
 ): Promise<ChatTurnResponse> {
   const state = getMasterDataState();
-  const actor = input.actor ?? "dean@mseuf.edu.ph";
+  const actor = request.actor ?? "dean@mseuf.edu.ph";
 
-  let conv: ConversationRecord | undefined = input.conversationId
-    ? state.conversations.get(input.conversationId)
+  let conv: ConversationRecord | undefined = request.conversationId
+    ? state.conversations.get(request.conversationId)
     : undefined;
+  const input: ChatTurnInput = request.retryMessageId
+    ? { ...request, prompt: takeBackFallbackReply(conv, request.retryMessageId) }
+    : request;
   if (!conv) {
     conv = {
       id: input.conversationId ?? crypto.randomUUID(),
@@ -718,18 +730,19 @@ export async function runAiAssistantTurn(
       const live = await runLiveAssistantTurn({
         config,
         systemPrompt: SYSTEM_PROMPT_V1,
-        history: conv.messages,
+        // Earlier fallback notes are left out so the AI is not misled by an old outage.
+        history: conv.messages.map((m) => ({ ...m, content: withoutFallbackNote(m.content) })),
         termCode: input.termCode,
         scheduleId: input.scheduleId,
         actor,
       });
-      const assistantMsg = appendAssistantMessage(conv, live.text, [
-        ...live.toolResults.map((r) => r.structuredPart),
-        // Name the documents behind a how-to answer (not for data answers).
-        ...(live.toolResults.length === 0 && isDocumentationQuestion(input.prompt)
-          ? live.knowledgeHits.slice(0, 2).map(knowledgeSourcePart)
-          : []),
-      ]);
+      // No "Source:" chips: the passages retrieved for a how-to question are
+      // not necessarily the ones the AI used, so naming them misled the Dean.
+      const assistantMsg = appendAssistantMessage(
+        conv,
+        live.text,
+        live.toolResults.map((r) => r.structuredPart),
+      );
       const firstCall = live.toolCalls[0];
       return {
         conversationId: conv.id,
@@ -762,8 +775,25 @@ export async function runAiAssistantTurn(
   return runOfflineTurn(input, conv, userMsg, actor);
 }
 
-const PROVIDER_FALLBACK_NOTE =
-  "\n\n(The AI provider could not be reached, so this answer comes from ORDIQ's built-in assistant.)";
+/**
+ * For "Ask the AI again": removes the latest reply (a built-in fallback) and
+ * the question before it, and returns that question to be answered afresh.
+ */
+function takeBackFallbackReply(conv: ConversationRecord | undefined, replyId: string): string {
+  const messages = conv?.messages ?? [];
+  const reply = messages.at(-1);
+  const question = messages.at(-2);
+  if (!reply || reply.id !== replyId || !canAskAgain(reply) || question?.role !== "user") {
+    throw new AppError(
+      "RETRY_NOT_AVAILABLE",
+      "Only the latest answer from the built-in assistant can be asked again.",
+      409,
+      { messageId: replyId },
+    );
+  }
+  messages.splice(-2, 2);
+  return question.content;
+}
 
 function appendAssistantMessage(
   conv: ConversationRecord,
@@ -851,12 +881,6 @@ async function runOfflineTurn(
   };
 }
 
-/** Message part that names the document a reply is based on. */
-export function knowledgeSourcePart(hit: Pick<KnowledgeHit, "source" | "section">) {
-  const last = hit.section.split(" › ").pop() ?? hit.section;
-  return { kind: "doc_source", title: `Source: ${last}`, data: { source: hit.source, section: hit.section } };
-}
-
 /** Built-in answer to a how-to question: the best documentation passage. */
 async function runOfflineKnowledgeTurn(
   input: ChatTurnInput,
@@ -874,7 +898,8 @@ async function runOfflineKnowledgeTurn(
     synthesizedAssistantReply: reply,
   });
   const content = note ? `${gwRes.restoredReply}${note}` : gwRes.restoredReply;
-  const assistantMsg = appendAssistantMessage(conv, content, [knowledgeSourcePart(hit)]);
+  // The reply itself opens with "From the <document> (<section>)".
+  const assistantMsg = appendAssistantMessage(conv, content, []);
   return {
     conversationId: conv.id,
     userMessage: userMsg,

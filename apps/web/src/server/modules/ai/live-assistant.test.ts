@@ -1,5 +1,6 @@
 import { MockLanguageModelV4 } from "ai/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { canAskAgain, PROVIDER_FALLBACK_NOTE, withoutFallbackNote } from "@/lib/assistant-fallback";
 import { setAuditSinkForTests } from "../../platform/audit";
 import { generateSmallFixture, loadFixtureIntoStore } from "../fixtures/fixture.generator";
 import { getMasterDataState, resetMasterDataState } from "../master-data/master-data.store";
@@ -229,4 +230,64 @@ describe("live assistant turn (mock provider)", () => {
       vi.unstubAllEnvs();
     }
   }, 30_000);
+
+  it("asks a fallback reply again, replacing it and its question with a fresh answer", async () => {
+    vi.stubEnv("LLM_LIVE_TESTS", "1");
+    vi.stubEnv("LLM_PROVIDER", "ollama");
+    vi.stubEnv("LLM_MODEL", "unreachable");
+    vi.stubEnv("LLM_BASE_URL", "http://127.0.0.1:9/v1");
+    const prompt = "Is the data ready for generation?";
+    let first;
+    try {
+      first = await runAiAssistantTurn({ termCode: TERM, prompt });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(canAskAgain(first.assistantMessage)).toBe(true);
+
+    // The provider is back (here: the built-in assistant answers without the note).
+    const again = await runAiAssistantTurn({
+      termCode: TERM,
+      conversationId: first.conversationId,
+      prompt: "ignored",
+      retryMessageId: first.assistantMessage.id,
+    });
+    const conv = getMasterDataState().conversations.get(first.conversationId);
+    expect(conv?.messages.map((m) => [m.role, m.content === prompt])).toEqual([
+      ["user", true],
+      ["assistant", false],
+    ]);
+    expect(conv?.messages.map((m) => m.id)).not.toContain(first.assistantMessage.id);
+    expect(again.assistantMessage.content).not.toContain("could not be reached");
+
+    // Only the latest built-in fallback reply can be asked again.
+    await expect(
+      runAiAssistantTurn({
+        termCode: TERM,
+        conversationId: first.conversationId,
+        prompt: "ignored",
+        retryMessageId: again.assistantMessage.id,
+      }),
+    ).rejects.toMatchObject({ code: "RETRY_NOT_AVAILABLE", statusCode: 409 });
+    expect(getMasterDataState().conversations.get(first.conversationId)?.messages).toHaveLength(2);
+  }, 30_000);
+});
+
+describe("asking a fallback reply again", () => {
+  const note = PROVIDER_FALLBACK_NOTE;
+
+  it("is offered only for fallback replies that did not create anything", () => {
+    expect(canAskAgain({ role: "assistant", content: `Summary.${note}`, parts: [] })).toBe(true);
+    expect(canAskAgain({ role: "assistant", content: "Summary.", parts: [] })).toBe(false);
+    expect(canAskAgain({ role: "user", content: `Summary.${note}` })).toBe(false);
+    // A directive, a generation run or a proposal is never repeated.
+    for (const kind of ["directive_card", "run_progress", "proposal_card"]) {
+      expect(canAskAgain({ role: "assistant", content: `Done.${note}`, parts: [{ kind, title: "x" }] })).toBe(false);
+    }
+  });
+
+  it("leaves the note out of what the AI sees", () => {
+    expect(withoutFallbackNote(`Summary.${note}`)).toBe("Summary.");
+    expect(withoutFallbackNote("Plain answer.")).toBe("Plain answer.");
+  });
 });

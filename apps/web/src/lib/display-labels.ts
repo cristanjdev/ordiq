@@ -73,7 +73,7 @@ export const MEETING_PATTERN_LABELS: Record<string, string> = {
 };
 
 export const SCHEDULE_STATUS_LABELS: Record<string, string> = {
-  CANDIDATE: "Draft candidate",
+  CANDIDATE: "Draft",
   ACCEPTED: "Accepted",
   ARCHIVED: "Archived",
 };
@@ -228,3 +228,9 @@ export const ordinalYear = (year: number) => {
   const suffix = year === 1 ? "st" : year === 2 ? "nd" : year === 3 ? "rd" : "th";
   return `${year}${suffix} Year`;
 };
+
+/** "1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year". */
+export function yearLevelLabel(yearLevel: number): string {
+  const suffix = yearLevel === 1 ? "st" : yearLevel === 2 ? "nd" : yearLevel === 3 ? "rd" : "th";
+  return `${yearLevel}${suffix} Year`;
+}

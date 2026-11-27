@@ -360,7 +360,10 @@ export function isDocumentationQuestion(prompt: string): boolean {
   return (
     /^(how (do|can|should|to|does)|how is .* (calculated|computed|measured)|where (do|can|is|are)|what (is|are|does|do) (an? |the )?(hc|sc|d|q)-?\d|what does .* mean|what is (ordiq|the purpose|a candidate|a directive|a fixed block|the readiness|the validator|the solver|cp-sat|pseudonym)|why (does|do|is|can't|cannot)|explain|ipaliwanag|paano|pano|saan|bakit|ano ang ibig sabihin|ano ba ang|ano ang (ordiq|hc|sc)|can i |pwede ba|puwede ba|is it possible|who can)/.test(
       p,
-    ) || /\b(hc|sc)-\d{1,2}\b/.test(p)
+    ) ||
+    /\b(hc|sc)-\d{1,2}\b/.test(p) ||
+    // Requests for a walkthrough of the system itself.
+    /\b(step[- ]by[- ]step|how to use|instruct me|guide me|teach me|walk me through|tutorial|user guide|gamitin)\b/.test(p)
   );
 }
 

@@ -311,7 +311,7 @@ export async function executeAiTool(
           sanitizedResultForLlm: serializeToolResultForLlm(empty),
           structuredPart: {
             kind: "comparison_card",
-            title: "Candidate Comparison",
+            title: "Schedule Comparison",
             data: empty,
           },
         };
@@ -624,7 +624,7 @@ export async function executeAiTool(
         sanitizedResultForLlm: serializeToolResultForLlm(payload),
         structuredPart: {
           kind: "run_progress",
-          title: `Generated ${runRes.candidates.length} Candidate Schedules`,
+          title: "Generated the Optimal Schedule",
           data: payload,
         },
       };

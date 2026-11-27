@@ -82,7 +82,7 @@ const GROUPS: Array<{ title: string; description: string; items: ReportItem[] }>
       { id: "COLLEGE_SUMMARY", label: "College Schedule Summary", description: "Key figures: classes scheduled, conflicts, load balance, room utilization and unmet preferences.", icon: ClipboardCheck, pdf: true },
       { id: "CONFLICTS_AND_EXCEPTIONS", label: "Conflicts and Exceptions", description: "Rule problems to fix, approved exceptions with reasons, and classes not scheduled.", icon: AlertTriangle, pdf: true },
       { id: "VALIDATION_AND_PREFERENCES", label: "Data Quality and Preferences", description: "Data readiness scores, readiness issues, and faculty preferences that were not met.", icon: ShieldCheck, pdf: true },
-      { id: "CANDIDATE_COMPARISON", label: "Candidate Comparison", description: "The accepted schedule and all draft candidates side by side.", icon: GitCompareArrows, pdf: true, termWide: true },
+      { id: "CANDIDATE_COMPARISON", label: "Schedule Comparison", description: "The accepted schedule and the term's drafts side by side.", icon: GitCompareArrows, pdf: true, termWide: true },
     ],
   },
   {
@@ -136,7 +136,7 @@ export function ReportsView() {
 
   const schedules = schedulesQuery.data ?? [];
   const [chosenId, setChosenId] = React.useState("");
-  // The accepted schedule by default, else the first candidate.
+  // The accepted schedule by default, else the first draft.
   const scheduleId = schedules.some((s) => s.id === chosenId) ? chosenId : (schedules[0]?.id ?? "");
   const schedule = schedules.find((s) => s.id === scheduleId);
 

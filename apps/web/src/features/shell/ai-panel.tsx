@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Maximize2, MessageSquare, MoreVertical, Plus, Search, SendHorizontal, X } from "lucide-react";
+import { Check, Maximize2, MessageSquare, MoreVertical, Plus, RotateCcw, Search, SendHorizontal, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { OrdiqLogo } from "@/components/ui/ordiq-logo";
@@ -14,6 +14,7 @@ import {
 } from "@/features/ai/assistant-chat";
 import motion from "@/features/ai/assistant-motion.module.css";
 import { SkeletonBlock } from "@/components/ui/table-skeleton";
+import { canAskAgain } from "@/lib/assistant-fallback";
 import { titleCase } from "@/lib/display-labels";
 import { overlayMenu, usePresence } from "@/lib/use-presence";
 import { cn } from "@/lib/utils";
@@ -135,7 +136,10 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
   const [conversationId, setConversationId] = React.useState<string | null>(null);
   // The message being sent; `sentId` is its saved id once the server answers,
   // so the placeholder steps aside the moment the saved copy is on screen.
-  const [pending, setPending] = React.useState<{ prompt: string; sentId?: string } | null>(null);
+  // `retryMessageId`: asking a fallback reply again (it and its question step aside meanwhile).
+  const [pending, setPending] = React.useState<{ prompt: string; retryMessageId?: string; sentId?: string } | null>(
+    null,
+  );
   // The reply that just arrived and is still being revealed.
   const [revealId, setRevealId] = React.useState<string | null>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
@@ -197,12 +201,19 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
           c.messages.some((m) => m.content.toLowerCase().includes(q)),
       );
   }, [conversations, sessionQuery]);
-  const messages = conversation?.messages ?? [];
-  const pendingPrompt =
-    pending && !(pending.sentId && messages.some((m) => m.id === pending.sentId)) ? pending.prompt : null;
+  const allMessages = conversation?.messages ?? [];
+  const pendingTurn =
+    pending && !(pending.sentId && allMessages.some((m) => m.id === pending.sentId)) ? pending : null;
+  const pendingPrompt = pendingTurn?.prompt ?? null;
+  // While a fallback reply is asked again, it and its question are hidden.
+  const retryIndex = pendingTurn?.retryMessageId
+    ? allMessages.findIndex((m) => m.id === pendingTurn.retryMessageId)
+    : -1;
+  const messages = retryIndex > 0 ? allMessages.slice(0, retryIndex - 1) : allMessages;
+  const lastMessageId = messages.at(-1)?.id;
 
   const chat = useMutation({
-    mutationFn: async (prompt: string) => {
+    mutationFn: async ({ prompt, retryMessageId }: { prompt: string; retryMessageId?: string }) => {
       const res = await fetch("/api/v1/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -211,6 +222,7 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
           termCode,
           conversationId: conversation?.id,
           prompt,
+          retryMessageId,
         }),
       });
       if (!res.ok) {
@@ -219,8 +231,8 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
       }
       return (await res.json()) as ChatTurnDto;
     },
-    onMutate: (prompt) => {
-      setPending({ prompt });
+    onMutate: (vars) => {
+      setPending(vars);
       setError(null);
     },
     onSuccess: async (data) => {
@@ -232,9 +244,9 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
       // Tools like generate_schedule or add_directive change workspace data.
       void queryClient.invalidateQueries({ queryKey: ["schedules"] });
     },
-    onError: (err, prompt) => {
+    onError: (err, vars) => {
       setError(err instanceof Error ? err.message : "The assistant could not answer.");
-      setInputText((current) => current || prompt);
+      if (!vars.retryMessageId) setInputText((current) => current || vars.prompt);
     },
     onSettled: () => setPending(null),
   });
@@ -300,7 +312,7 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
     const prompt = text.trim();
     if (!prompt || chat.isPending) return;
     setInputText("");
-    chat.mutate(prompt);
+    chat.mutate({ prompt });
   };
 
   const closeMenu = () => {
@@ -534,7 +546,8 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
           const isUser = msg.role === "user";
           const revealing = !isUser && msg.id === revealId;
           const proposal = msg.parts?.some((p) => p.kind === "proposal_card");
-          const cards = (msg.parts ?? []).filter((p) => p.kind !== "proposal_card");
+          // "Source:" chips saved on older replies are no longer shown.
+          const cards = (msg.parts ?? []).filter((p) => p.kind !== "proposal_card" && p.kind !== "doc_source");
           return (
             <div key={msg.id} className={cn("flex flex-col gap-1.5", isUser ? "items-end" : "items-start")}>
               <div
@@ -566,6 +579,25 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
                     </span>
                   ))}
                 </div>
+              )}
+              {!isUser && !revealing && msg.id === lastMessageId && canAskAgain(msg) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const question = messages[messages.length - 2];
+                    if (!chat.isPending && question?.role === "user") {
+                      chat.mutate({ prompt: question.content, retryMessageId: msg.id });
+                    }
+                  }}
+                  disabled={chat.isPending}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--ordiq-maroon)] px-3 py-1 text-[11px] font-medium text-[var(--ordiq-maroon)] hover:bg-[var(--ordiq-maroon)]/5 disabled:cursor-not-allowed disabled:opacity-50 dark:border-[var(--ordiq-orange)] dark:text-[var(--ordiq-orange)]",
+                    motion.riseIn,
+                  )}
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Ask the AI again
+                </button>
               )}
               {!isUser && !revealing && proposal && (
                 <Link
