@@ -23,6 +23,8 @@ const aiActionSchema = z.discriminatedUnion("action", [
     provider: z.enum(["openai", "anthropic", "gemini", "ollama"]).optional(),
     /** Ask again: the built-in fallback reply to replace with a fresh answer. */
     retryMessageId: z.string().min(1).optional(),
+    /** Edit message: one of the Dean's messages to replace with `prompt`, dropping what followed it. */
+    editMessageId: z.string().min(1).optional(),
   }),
   z.object({
     action: z.literal("review_proposal"),
@@ -114,6 +116,7 @@ export const POST = withDeanRoute(async (req, ctx) => {
         prompt: body.prompt,
         provider: body.provider,
         retryMessageId: body.retryMessageId,
+        editMessageId: body.editMessageId,
         actor: ctx.user.username,
       });
       return NextResponse.json(turn);

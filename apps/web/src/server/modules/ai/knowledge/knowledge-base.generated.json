@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-27T12:55:03.002Z",
+ "generatedAt": "2026-11-27T20:08:56.826Z",
  "passageCount": 217,
  "passages": [
   {
@@ -105,7 +105,7 @@
    "source": "ORDIQ In-App Guide",
    "section": "Chat panel",
    "priority": 1.35,
-   "text": "The chat panel answers questions about the selected term in English, Filipino or Taglish, using the live schedule data. The menu (three dots) starts a new conversation or opens a recent one. The assistant can check conflicts, summarize loads and room use, explain unscheduled classes, find alternative slots, recommend faculty, add directives, generate a new optimal schedule and propose a change. It cannot apply a proposal, accept a schedule, delete records, edit master data or create accounts; those stay with the Dean in the workspace. Faculty names are replaced with codes before anything is sent to the AI provider and restored in the reply. When the AI provider cannot be reached, ORDIQ's built-in assistant answers instead and says so; the \"Ask the AI again\" button under that answer replaces it with a fresh answer from the AI once the provider is back."
+   "text": "The chat panel answers questions about the selected term in English, Filipino or Taglish, using the live schedule data. The menu (three dots) starts a new conversation or opens a recent one. The assistant can check conflicts, summarize loads and room use, explain unscheduled classes, find alternative slots, recommend faculty, add directives, generate a new optimal schedule and propose a change. It cannot apply a proposal, accept a schedule, delete records, edit master data or create accounts; those stay with the Dean in the workspace. Faculty names are replaced with codes before anything is sent to the AI provider and restored in the reply. When the AI provider cannot be reached, ORDIQ's built-in assistant answers instead and says so; the \"Ask the AI again\" button under that answer replaces it with a fresh answer from the AI once the provider is back. The pencil before each of the Dean's messages edits it: the edited text is sent in its place and the replies after it are removed from the chat (sending it unchanged asks again). Directives, schedules and proposals already created stay where they are."
   },
   {
    "id": "5be195b61043",

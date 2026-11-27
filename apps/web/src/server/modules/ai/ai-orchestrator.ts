@@ -53,6 +53,12 @@ export interface ChatTurnInput {
    * a fresh answer to the same question (`prompt` is then ignored).
    */
   retryMessageId?: string;
+  /**
+   * Edit a message: the id of one of the Dean's earlier messages. The
+   * conversation goes back to just before it (that message and everything
+   * after it are removed) and `prompt` is answered in its place.
+   */
+  editMessageId?: string;
 }
 
 export interface ChatTurnResponse {
@@ -632,9 +638,13 @@ export async function runAiAssistantTurn(
   let conv: ConversationRecord | undefined = request.conversationId
     ? state.conversations.get(request.conversationId)
     : undefined;
+  if (request.retryMessageId && request.editMessageId) {
+    throw new AppError("VALIDATION_ERROR", "A message can be asked again or edited, not both at once.", 400);
+  }
   const input: ChatTurnInput = request.retryMessageId
     ? { ...request, prompt: takeBackFallbackReply(conv, request.retryMessageId) }
     : request;
+  if (request.editMessageId) rewindBeforeMessage(conv, request.editMessageId, input.prompt);
   if (!conv) {
     conv = {
       id: input.conversationId ?? crypto.randomUUID(),
@@ -793,6 +803,26 @@ function takeBackFallbackReply(conv: ConversationRecord | undefined, replyId: st
   }
   messages.splice(-2, 2);
   return question.content;
+}
+
+/**
+ * For "Edit message": takes the conversation back to just before one of the
+ * Dean's messages, removing it and every message after it, so the edited
+ * text is answered in its place. Directives, generation runs and proposals
+ * created by the removed replies stay where they are (Rules & Preferences,
+ * Schedules, Proposals); only the chat goes back.
+ */
+function rewindBeforeMessage(conv: ConversationRecord | undefined, messageId: string, newPrompt: string): void {
+  const messages = conv?.messages ?? [];
+  const index = messages.findIndex((m) => m.id === messageId);
+  if (!conv || index < 0 || messages[index]?.role !== "user") {
+    throw new AppError("EDIT_NOT_AVAILABLE", "That message can no longer be edited.", 409, { messageId });
+  }
+  // A conversation still named after its first message follows the edit.
+  if (index === 0 && conv.title === messages[0]?.content.slice(0, 60)) {
+    conv.title = newPrompt.slice(0, 60);
+  }
+  messages.splice(index);
 }
 
 function appendAssistantMessage(

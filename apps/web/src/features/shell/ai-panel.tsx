@@ -11,6 +11,7 @@ import {
   prefersReducedMotion,
   RevealReply,
   TypingIndicator,
+  UserMessage,
 } from "@/features/ai/assistant-chat";
 import motion from "@/features/ai/assistant-motion.module.css";
 import { SkeletonBlock } from "@/components/ui/table-skeleton";
@@ -137,9 +138,13 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
   // The message being sent; `sentId` is its saved id once the server answers,
   // so the placeholder steps aside the moment the saved copy is on screen.
   // `retryMessageId`: asking a fallback reply again (it and its question step aside meanwhile).
-  const [pending, setPending] = React.useState<{ prompt: string; retryMessageId?: string; sentId?: string } | null>(
-    null,
-  );
+  // `editMessageId`: an edited message (it and everything after it step aside meanwhile).
+  const [pending, setPending] = React.useState<{
+    prompt: string;
+    retryMessageId?: string;
+    editMessageId?: string;
+    sentId?: string;
+  } | null>(null);
   // The reply that just arrived and is still being revealed.
   const [revealId, setRevealId] = React.useState<string | null>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
@@ -209,11 +214,28 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
   const retryIndex = pendingTurn?.retryMessageId
     ? allMessages.findIndex((m) => m.id === pendingTurn.retryMessageId)
     : -1;
-  const messages = retryIndex > 0 ? allMessages.slice(0, retryIndex - 1) : allMessages;
+  // While an edited message is sent, it and everything after it are hidden.
+  const editIndex = pendingTurn?.editMessageId
+    ? allMessages.findIndex((m) => m.id === pendingTurn.editMessageId)
+    : -1;
+  const messages =
+    editIndex >= 0
+      ? allMessages.slice(0, editIndex)
+      : retryIndex > 0
+        ? allMessages.slice(0, retryIndex - 1)
+        : allMessages;
   const lastMessageId = messages.at(-1)?.id;
 
   const chat = useMutation({
-    mutationFn: async ({ prompt, retryMessageId }: { prompt: string; retryMessageId?: string }) => {
+    mutationFn: async ({
+      prompt,
+      retryMessageId,
+      editMessageId,
+    }: {
+      prompt: string;
+      retryMessageId?: string;
+      editMessageId?: string;
+    }) => {
       const res = await fetch("/api/v1/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -223,6 +245,7 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
           conversationId: conversation?.id,
           prompt,
           retryMessageId,
+          editMessageId,
         }),
       });
       if (!res.ok) {
@@ -246,7 +269,7 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
     },
     onError: (err, vars) => {
       setError(err instanceof Error ? err.message : "The assistant could not answer.");
-      if (!vars.retryMessageId) setInputText((current) => current || vars.prompt);
+      if (!vars.retryMessageId && !vars.editMessageId) setInputText((current) => current || vars.prompt);
     },
     onSettled: () => setPending(null),
   });
@@ -550,6 +573,17 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
           const cards = (msg.parts ?? []).filter((p) => p.kind !== "proposal_card" && p.kind !== "doc_source");
           return (
             <div key={msg.id} className={cn("flex flex-col gap-1.5", isUser ? "items-end" : "items-start")}>
+              {isUser ? (
+                <UserMessage
+                  compact
+                  content={msg.content}
+                  disabled={chat.isPending}
+                  onResend={(text) => {
+                    if (!chat.isPending) chat.mutate({ prompt: text, editMessageId: msg.id });
+                  }}
+                  bubbleClassName="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl bg-[var(--ordiq-maroon)] p-3.5 text-white shadow-xs"
+                />
+              ) : (
               <div
                 className={cn(
                   "max-w-[88%] break-words rounded-2xl p-3.5 shadow-xs",
@@ -559,14 +593,13 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
                   revealing && motion.riseIn,
                 )}
               >
-                {isUser ? (
-                  msg.content
-                ) : revealing ? (
+                {revealing ? (
                   <RevealReply text={msg.content} onProgress={followReveal} onDone={endReveal} />
                 ) : (
                   <FormattedReply text={msg.content} />
                 )}
               </div>
+              )}
               {!isUser && !revealing && cards.length > 0 && (
                 <div className={cn("flex max-w-[88%] flex-wrap gap-1.5", motion.riseIn)}>
                   {cards.map((p, i) => (

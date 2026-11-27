@@ -271,6 +271,34 @@ describe("live assistant turn (mock provider)", () => {
     ).rejects.toMatchObject({ code: "RETRY_NOT_AVAILABLE", statusCode: 409 });
     expect(getMasterDataState().conversations.get(first.conversationId)?.messages).toHaveLength(2);
   }, 30_000);
+
+  it("edits an earlier message: the chat goes back to before it and the new text is answered", async () => {
+    const first = await runAiAssistantTurn({ termCode: TERM, prompt: "Is the data ready for generation?" });
+    const conversationId = first.conversationId;
+    const second = await runAiAssistantTurn({ termCode: TERM, conversationId, prompt: "How is room utilization?" });
+    const conv = () => getMasterDataState().conversations.get(conversationId);
+    expect(conv()?.messages).toHaveLength(4);
+
+    // Editing the first message drops it and everything after it.
+    const edited = await runAiAssistantTurn({
+      termCode: TERM,
+      conversationId,
+      prompt: "Check conflicts in the current schedule",
+      editMessageId: first.userMessage.id,
+    });
+    expect(conv()?.messages.map((m) => m.id)).toEqual([edited.userMessage.id, edited.assistantMessage.id]);
+    expect(conv()?.messages[0]?.content).toBe("Check conflicts in the current schedule");
+    // A conversation still named after its first message follows the edit.
+    expect(conv()?.title).toBe("Check conflicts in the current schedule");
+
+    // A removed message, a reply, or a message from nowhere cannot be edited.
+    for (const editMessageId of [second.userMessage.id, edited.assistantMessage.id, "missing"]) {
+      await expect(
+        runAiAssistantTurn({ termCode: TERM, conversationId, prompt: "Hello", editMessageId }),
+      ).rejects.toMatchObject({ code: "EDIT_NOT_AVAILABLE", statusCode: 409 });
+    }
+    expect(conv()?.messages).toHaveLength(2);
+  });
 });
 
 describe("asking a fallback reply again", () => {

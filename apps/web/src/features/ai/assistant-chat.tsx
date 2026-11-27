@@ -716,11 +716,13 @@ export function ChatPane({
   // The message being sent; `sentId` is its saved id once the server answers,
   // so the placeholder steps aside the moment the saved copy is on screen.
   // `retryMessageId`: asking a fallback reply again; it and its question step
-  // aside while the fresh answer is on its way.
+  // aside while the fresh answer is on its way. `editMessageId`: an edited
+  // message; it and everything after it step aside the same way.
   const [pending, setPending] = React.useState<{
     prompt: string;
     conversationId: string | null;
     retryMessageId?: string;
+    editMessageId?: string;
     sentId?: string;
   } | null>(null);
   const [error, setError] = React.useState<{ message: string; conversationId: string | null } | null>(null);
@@ -765,7 +767,12 @@ export function ChatPane({
   }, [briefingQuery.data]);
 
   const chat = useMutation({
-    mutationFn: (vars: { prompt: string; conversationId: string | null; retryMessageId?: string }) =>
+    mutationFn: (vars: {
+      prompt: string;
+      conversationId: string | null;
+      retryMessageId?: string;
+      editMessageId?: string;
+    }) =>
       postAi<{ conversationId: string; userMessage?: { id: string }; assistantMessage?: { id: string } }>(
         {
           action: "chat",
@@ -773,6 +780,7 @@ export function ChatPane({
           conversationId: vars.conversationId ?? undefined,
           prompt: vars.prompt,
           retryMessageId: vars.retryMessageId,
+          editMessageId: vars.editMessageId,
         },
         "The assistant could not answer. Please try again.",
       ),
@@ -799,7 +807,7 @@ export function ChatPane({
         message: err instanceof Error ? err.message : "The assistant could not answer.",
         conversationId: vars.conversationId,
       });
-      if (selectedRef.current === vars.conversationId && !vars.retryMessageId) {
+      if (selectedRef.current === vars.conversationId && !vars.retryMessageId && !vars.editMessageId) {
         setInput((current) => current || vars.prompt);
       }
     },
@@ -817,7 +825,16 @@ export function ChatPane({
   const retryIndex = pendingHere?.retryMessageId
     ? allMessages.findIndex((m) => m.id === pendingHere.retryMessageId)
     : -1;
-  const messages = retryIndex > 0 ? allMessages.slice(0, retryIndex - 1) : allMessages;
+  // While an edited message is sent, it and everything after it are hidden.
+  const editIndex = pendingHere?.editMessageId
+    ? allMessages.findIndex((m) => m.id === pendingHere.editMessageId)
+    : -1;
+  const messages =
+    editIndex >= 0
+      ? allMessages.slice(0, editIndex)
+      : retryIndex > 0
+        ? allMessages.slice(0, retryIndex - 1)
+        : allMessages;
   const lastMessageId = messages.at(-1)?.id;
   const errorHere = error && error.conversationId === activeId ? error : null;
   const isEmpty = activeId === null && !pendingHere;
@@ -904,6 +921,12 @@ export function ChatPane({
     const question = messages[index - 1];
     if (chat.isPending || !question || question.role !== "user") return;
     chat.mutate({ prompt: question.content, conversationId: activeId, retryMessageId: reply.id });
+  };
+
+  /** Sends an edited message; the conversation goes back to before it. */
+  const resend = (m: ChatMessageDto, text: string) => {
+    if (chat.isPending) return;
+    chat.mutate({ prompt: text, conversationId: activeId, editMessageId: m.id });
   };
 
   const copy = async (m: ChatMessageDto) => {
@@ -1037,11 +1060,13 @@ export function ChatPane({
           {messages.map((m) => {
             if (m.role === "user") {
               return (
-                <div key={m.id} className="flex justify-end">
-                  <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-[var(--ordiq-surface-muted)] px-4 py-2.5 text-[var(--ordiq-ink)]">
-                    {m.content}
-                  </div>
-                </div>
+                <UserMessage
+                  key={m.id}
+                  content={m.content}
+                  disabled={chat.isPending}
+                  onResend={(text) => resend(m, text)}
+                  bubbleClassName="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-[var(--ordiq-surface-muted)] px-4 py-2.5 text-[var(--ordiq-ink)]"
+                />
               );
             }
             const revealing = m.id === revealId;
@@ -1149,6 +1174,140 @@ export function ChatPane({
           {disclaimer}
         </div>
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The Dean's own message, with "Edit message"
+// ---------------------------------------------------------------------------
+
+interface UserMessageProps {
+  content: string;
+  /** Classes for the message bubble (the full page and the side panel differ). */
+  bubbleClassName: string;
+  /** The side panel's smaller type. */
+  compact?: boolean;
+  /** While a reply is on its way, no message can be edited. */
+  disabled: boolean;
+  /** Sends the edited text; the conversation goes back to before this message. */
+  onResend: (text: string) => void;
+}
+
+/**
+ * One of the Dean's messages. The pencil before it opens the text for editing;
+ * sending it answers the edited text in its place and drops the replies that
+ * followed (sending it unchanged simply asks again).
+ */
+export function UserMessage({ content, bubbleClassName, compact, disabled, onResend }: UserMessageProps) {
+  const [editing, setEditing] = React.useState(false);
+  const [draft, setDraft] = React.useState(content);
+  const editRef = React.useRef<HTMLTextAreaElement>(null);
+
+  React.useLayoutEffect(() => {
+    const el = editRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, compact ? 160 : 240)}px`;
+  }, [draft, editing, compact]);
+
+  React.useEffect(() => {
+    if (!editing) return;
+    const el = editRef.current;
+    el?.focus();
+    el?.setSelectionRange(el.value.length, el.value.length);
+  }, [editing]);
+
+  const cancel = () => {
+    setEditing(false);
+    setDraft(content);
+  };
+  const submit = () => {
+    const text = draft.trim();
+    if (!text || disabled) return;
+    setEditing(false);
+    onResend(text);
+  };
+
+  if (editing) {
+    return (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+        className={cn(
+          "ml-auto w-full max-w-[85%] rounded-2xl border border-[var(--ordiq-maroon)]/40 bg-[var(--ordiq-surface)] shadow-sm ring-2 ring-[var(--ordiq-maroon)]/10 dark:border-[var(--ordiq-orange)]/50",
+          compact ? "p-2.5" : "p-3",
+          motion.riseIn,
+        )}
+      >
+        <textarea
+          ref={editRef}
+          rows={1}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              submit();
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              cancel();
+            }
+          }}
+          aria-label="Edit message"
+          className={cn(
+            "w-full resize-none bg-transparent leading-relaxed text-[var(--ordiq-ink)] focus:outline-none",
+            compact ? "text-xs" : "text-sm",
+          )}
+        />
+        <div className="mt-2 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={cancel}
+            className={cn(
+              "cursor-pointer rounded-full border border-[var(--ordiq-border)] font-medium text-[var(--ordiq-ink)] transition-colors hover:bg-[var(--ordiq-surface-muted)]",
+              compact ? "px-3 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs",
+            )}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={!draft.trim() || disabled}
+            className={cn(
+              "cursor-pointer rounded-full bg-[var(--ordiq-maroon)] font-medium text-white transition-[background-color,opacity] hover:bg-[#480a13] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[var(--ordiq-orange)] dark:hover:opacity-90",
+              compact ? "px-3 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs",
+            )}
+          >
+            Send
+          </button>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <div className="flex w-full items-start justify-end gap-1">
+      <button
+        type="button"
+        onClick={() => {
+          setDraft(content);
+          setEditing(true);
+        }}
+        disabled={disabled}
+        aria-label="Edit message"
+        title="Edit message"
+        className={cn(
+          "flex shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--ordiq-muted)] transition-colors hover:bg-[var(--ordiq-surface-muted)] hover:text-[var(--ordiq-ink)] disabled:cursor-not-allowed disabled:opacity-40",
+          compact ? "mt-2 h-6 w-6" : "mt-1.5 h-7 w-7",
+        )}
+      >
+        <Pencil className={compact ? "h-3 w-3" : "h-3.5 w-3.5"} />
+      </button>
+      <div className={bubbleClassName}>{content}</div>
     </div>
   );
 }
