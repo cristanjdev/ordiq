@@ -254,6 +254,67 @@ export function FormattedReply({ text }: { text: string }) {
 }
 
 // ---------------------------------------------------------------------------
+// Copying a reply: clean text, not the markdown behind it
+// ---------------------------------------------------------------------------
+
+const stripInline = (s: string) => s.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1");
+
+const escapeHtml = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const inlineHtml = (s: string) =>
+  escapeHtml(s)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+
+/** A reply as plain text: no `**` or backticks; lists keep their bullets and numbers. */
+export function replyToPlainText(text: string): string {
+  return parseBlocks(text)
+    .map((b) => {
+      if (b.kind === "h") return stripInline(b.text);
+      if (b.kind === "ul") return b.items.map((item) => `• ${stripInline(item)}`).join("\n");
+      if (b.kind === "ol") return b.items.map((item, i) => `${i + 1}. ${stripInline(item)}`).join("\n");
+      return b.lines.map(stripInline).join("\n");
+    })
+    .join("\n\n");
+}
+
+/** A reply as simple HTML, so a paste into Word or an email keeps bold text and lists. */
+export function replyToHtml(text: string): string {
+  return parseBlocks(text)
+    .map((b) => {
+      if (b.kind === "h") return `<p><strong>${inlineHtml(b.text)}</strong></p>`;
+      if (b.kind === "ul" || b.kind === "ol") {
+        return `<${b.kind}>${b.items.map((item) => `<li>${inlineHtml(item)}</li>`).join("")}</${b.kind}>`;
+      }
+      return `<p>${b.lines.map(inlineHtml).join("<br>")}</p>`;
+    })
+    .join("");
+}
+
+/**
+ * Copies a reply as it reads on screen: clean text for plain fields (like
+ * the message box) and formatted HTML for documents and email.
+ */
+export async function copyReply(text: string): Promise<void> {
+  const plain = replyToPlainText(text);
+  if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/plain": new Blob([plain], { type: "text/plain" }),
+          "text/html": new Blob([replyToHtml(text)], { type: "text/html" }),
+        }),
+      ]);
+      return;
+    } catch {
+      // Some browsers refuse HTML on the clipboard; plain text still works.
+    }
+  }
+  await navigator.clipboard.writeText(plain);
+}
+
+// ---------------------------------------------------------------------------
 // Rail
 // ---------------------------------------------------------------------------
 
@@ -836,6 +897,8 @@ export function ChatPane({
         ? allMessages.slice(0, retryIndex - 1)
         : allMessages;
   const lastMessageId = messages.at(-1)?.id;
+  // The latest message has Edit; earlier messages have Revert.
+  const latestUserId = [...messages].reverse().find((m) => m.role === "user")?.id;
   const errorHere = error && error.conversationId === activeId ? error : null;
   const isEmpty = activeId === null && !pendingHere;
 
@@ -929,9 +992,35 @@ export function ChatPane({
     chat.mutate({ prompt: text, conversationId: activeId, editMessageId: m.id });
   };
 
+  /** Goes back to before a message, unsent; its text returns to the message box. */
+  const revert = useMutation({
+    mutationFn: (vars: { conversationId: string; messageId: string }) =>
+      postAi<{ prompt: string }>(
+        { action: "revert_conversation", ...vars },
+        "The chat could not go back to that message. Please try again.",
+      ),
+    onMutate: () => setError(null),
+    onSuccess: async (data, vars) => {
+      await queryClient.invalidateQueries({ queryKey: ["ai-state"] });
+      if (selectedRef.current === vars.conversationId || startedRef.current === vars.conversationId) {
+        setInput(data.prompt);
+        requestAnimationFrame(() => {
+          const el = inputRef.current;
+          el?.focus();
+          el?.setSelectionRange(el.value.length, el.value.length);
+        });
+      }
+    },
+    onError: (err, vars) =>
+      setError({
+        message: err instanceof Error ? err.message : "The chat could not go back to that message.",
+        conversationId: vars.conversationId,
+      }),
+  });
+
   const copy = async (m: ChatMessageDto) => {
     try {
-      await navigator.clipboard.writeText(m.content);
+      await copyReply(m.content);
       setCopiedId(m.id);
       window.setTimeout(() => setCopiedId((id) => (id === m.id ? null : id)), 1500);
     } catch {
@@ -960,7 +1049,7 @@ export function ChatPane({
         }}
         placeholder={isEmpty ? "Ask about this term's schedule, faculty or rooms…" : "Reply to the assistant…"}
         aria-label="Message the assistant"
-        className="max-h-[200px] w-full resize-none bg-transparent text-sm leading-relaxed text-[var(--ordiq-ink)] placeholder:text-[var(--ordiq-muted)] focus:outline-none"
+        className="no-scrollbar max-h-[200px] w-full resize-none bg-transparent text-sm leading-relaxed text-[var(--ordiq-ink)] placeholder:text-[var(--ordiq-muted)] focus:outline-none"
       />
       <div className="mt-1.5 flex items-center justify-between gap-2">
         <span className="truncate text-[11px] text-[var(--ordiq-muted)]">{termLabel}</span>
@@ -1057,14 +1146,24 @@ export function ChatPane({
             </p>
           )}
 
-          {messages.map((m) => {
+          {messages.map((m, index) => {
             if (m.role === "user") {
               return (
                 <UserMessage
                   key={m.id}
                   content={m.content}
-                  disabled={chat.isPending}
-                  onResend={(text) => resend(m, text)}
+                  disabled={chat.isPending || revert.isPending}
+                  onResend={m.id === latestUserId ? (text) => resend(m, text) : undefined}
+                  laterCount={messages.length - index - 1}
+                  onRevert={
+                    m.id === latestUserId
+                      ? undefined
+                      : () => {
+                          if (activeId && !chat.isPending) {
+                            revert.mutate({ conversationId: activeId, messageId: m.id });
+                          }
+                        }
+                  }
                   bubbleClassName="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-[var(--ordiq-surface-muted)] px-4 py-2.5 text-[var(--ordiq-ink)]"
                 />
               );
@@ -1179,7 +1278,7 @@ export function ChatPane({
 }
 
 // ---------------------------------------------------------------------------
-// The Dean's own message, with "Edit message"
+// The Dean's own message, with "Revert" and "Edit message"
 // ---------------------------------------------------------------------------
 
 interface UserMessageProps {
@@ -1190,17 +1289,38 @@ interface UserMessageProps {
   compact?: boolean;
   /** While a reply is on its way, no message can be edited. */
   disabled: boolean;
-  /** Sends the edited text; the conversation goes back to before this message. */
-  onResend: (text: string) => void;
+  /**
+   * Sends the edited text; the conversation goes back to before this message.
+   * Given only for the latest message (earlier ones have Revert instead).
+   */
+  onResend?: (text: string) => void;
+  /**
+   * Goes back to before this message without sending; its text returns to
+   * the message box. Given only for earlier messages (the latest has Edit).
+   */
+  onRevert?: () => void;
+  /** How many messages follow this one (they leave the chat on a revert). */
+  laterCount: number;
 }
 
 /**
- * One of the Dean's messages. The pencil before it opens the text for editing;
- * sending it answers the edited text in its place and drops the replies that
- * followed (sending it unchanged simply asks again).
+ * One of the Dean's messages, with one action on hover:
+ * - Edit (pencil), on the latest message: the text opens for editing here;
+ *   sending it answers the edited text in its place (unchanged, it asks again).
+ * - Revert (↺), on earlier messages: the chat goes back to before the message
+ *   and its text returns to the message box, unsent, to change or send again.
  */
-export function UserMessage({ content, bubbleClassName, compact, disabled, onResend }: UserMessageProps) {
+export function UserMessage({
+  content,
+  bubbleClassName,
+  compact,
+  disabled,
+  onResend,
+  onRevert,
+  laterCount,
+}: UserMessageProps) {
   const [editing, setEditing] = React.useState(false);
+  const [confirmRevert, setConfirmRevert] = React.useState(false);
   const [draft, setDraft] = React.useState(content);
   const editRef = React.useRef<HTMLTextAreaElement>(null);
 
@@ -1224,12 +1344,12 @@ export function UserMessage({ content, bubbleClassName, compact, disabled, onRes
   };
   const submit = () => {
     const text = draft.trim();
-    if (!text || disabled) return;
+    if (!text || disabled || !onResend) return;
     setEditing(false);
     onResend(text);
   };
 
-  if (editing) {
+  if (editing && onResend) {
     return (
       <form
         onSubmit={(e) => {
@@ -1259,7 +1379,7 @@ export function UserMessage({ content, bubbleClassName, compact, disabled, onRes
           }}
           aria-label="Edit message"
           className={cn(
-            "w-full resize-none bg-transparent leading-relaxed text-[var(--ordiq-ink)] focus:outline-none",
+            "no-scrollbar w-full resize-none bg-transparent leading-relaxed text-[var(--ordiq-ink)] focus:outline-none",
             compact ? "text-xs" : "text-sm",
           )}
         />
@@ -1289,25 +1409,96 @@ export function UserMessage({ content, bubbleClassName, compact, disabled, onRes
     );
   }
 
+  const actionClass = cn(
+    // Appear when the message is hovered (or an action has keyboard focus);
+    // touch screens, which cannot hover, always show them. Hidden while a reply is on its way.
+    "flex shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--ordiq-muted)] transition-[opacity,background-color,color] duration-200 hover:bg-[var(--ordiq-surface-muted)] hover:text-[var(--ordiq-ink)] disabled:invisible [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/msg:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100",
+    compact ? "mt-2 h-6 w-6" : "mt-1.5 h-7 w-7",
+  );
+  const iconClass = compact ? "h-3 w-3" : "h-3.5 w-3.5";
+  const btnSize = compact ? "px-3 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs";
+  const later =
+    laterCount === 0
+      ? "It leaves the chat"
+      : laterCount === 1
+        ? "It and the reply after it leave the chat"
+        : `It and the ${laterCount} messages after it leave the chat`;
+
   return (
-    <div className="flex w-full items-start justify-end gap-1">
-      <button
-        type="button"
-        onClick={() => {
-          setDraft(content);
-          setEditing(true);
-        }}
-        disabled={disabled}
-        aria-label="Edit message"
-        title="Edit message"
-        className={cn(
-          "flex shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--ordiq-muted)] transition-colors hover:bg-[var(--ordiq-surface-muted)] hover:text-[var(--ordiq-ink)] disabled:cursor-not-allowed disabled:opacity-40",
-          compact ? "mt-2 h-6 w-6" : "mt-1.5 h-7 w-7",
+    <div className="group/msg w-full">
+      <div className="flex w-full items-start justify-end gap-0.5">
+        {onRevert && (
+          <button
+            type="button"
+            onClick={() => setConfirmRevert(true)}
+            disabled={disabled}
+            aria-label="Revert to this message"
+            title="Revert to this message"
+            className={actionClass}
+          >
+            <RotateCcw className={iconClass} />
+          </button>
         )}
-      >
-        <Pencil className={compact ? "h-3 w-3" : "h-3.5 w-3.5"} />
-      </button>
-      <div className={bubbleClassName}>{content}</div>
+        {onResend && (
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmRevert(false);
+              setDraft(content);
+              setEditing(true);
+            }}
+            disabled={disabled}
+            aria-label="Edit message"
+            title="Edit message"
+            className={actionClass}
+          >
+            <Pencil className={iconClass} />
+          </button>
+        )}
+        <div className={cn(bubbleClassName, "ml-0.5")}>{content}</div>
+      </div>
+      {confirmRevert && onRevert && (
+        <div
+          role="group"
+          aria-label="Revert to this message"
+          className={cn(
+            "mt-2 ml-auto flex max-w-[85%] flex-col gap-2 rounded-xl border border-[var(--ordiq-border)] bg-[var(--ordiq-surface)] shadow-sm sm:flex-row sm:items-center sm:justify-between",
+            compact ? "p-2.5 text-[11px] sm:flex-col sm:items-stretch" : "p-3 text-xs",
+            motion.riseIn,
+          )}
+        >
+          <p className="leading-relaxed text-[var(--ordiq-ink)]">
+            Go back to before this message?{" "}
+            <span className="text-[var(--ordiq-muted)]">{later}, and its text returns to the message box.</span>
+          </p>
+          <div className="flex shrink-0 justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirmRevert(false)}
+              className={cn(
+                "cursor-pointer rounded-full border border-[var(--ordiq-border)] font-medium text-[var(--ordiq-ink)] transition-colors hover:bg-[var(--ordiq-surface-muted)]",
+                btnSize,
+              )}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                setConfirmRevert(false);
+                onRevert();
+              }}
+              className={cn(
+                "cursor-pointer rounded-full bg-[var(--ordiq-maroon)] font-medium text-white transition-[background-color,opacity] hover:bg-[#480a13] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-[var(--ordiq-orange)] dark:hover:opacity-90",
+                btnSize,
+              )}
+            >
+              Revert
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

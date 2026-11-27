@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   reviewChangeProposal,
+  revertConversation,
   runAiAssistantTurn,
 } from "../../../../server/modules/ai/ai-orchestrator";
 import { getMasterDataState } from "../../../../server/modules/master-data/master-data.store";
@@ -34,6 +35,12 @@ const aiActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("delete_conversation"),
     conversationId: z.string().min(1),
+  }),
+  z.object({
+    /** Revert: back to before one of the Dean's messages, without sending anything. */
+    action: z.literal("revert_conversation"),
+    conversationId: z.string().min(1),
+    messageId: z.string().min(1),
   }),
   z.object({
     action: z.literal("rename_conversation"),
@@ -137,6 +144,18 @@ export const POST = withDeanRoute(async (req, ctx) => {
         before: { title: conv.title, termCode: conv.termCode, messageCount: conv.messages.length },
       });
       return NextResponse.json({ deleted: conv.id });
+    }
+
+    if (body.action === "revert_conversation") {
+      const reverted = revertConversation(body.conversationId, body.messageId);
+      await recordAudit({
+        actor: ctx.user.username,
+        action: "AI_CONVERSATION_REVERTED",
+        entity: "Conversation",
+        entityId: reverted.conversationId,
+        after: { removedMessages: reverted.removed },
+      });
+      return NextResponse.json(reverted);
     }
 
     if (body.action === "rename_conversation") {

@@ -44,7 +44,8 @@ function Toggle({
   disabled?: boolean;
 }) {
   return (
-    <button
+    <div className="flex h-9 items-center gap-2.5">
+      <button
       type="button"
       role="switch"
       aria-checked={checked}
@@ -62,7 +63,11 @@ function Toggle({
           checked ? "translate-x-5.5" : "translate-x-0.5",
         )}
       />
-    </button>
+      </button>
+      <span aria-hidden="true" className="text-xs font-medium text-[var(--ordiq-muted)]">
+        {checked ? "On" : "Off"}
+      </span>
+    </div>
   );
 }
 
@@ -109,8 +114,9 @@ function NumberField({
           onChange(n);
         }}
         aria-invalid={invalid}
+        style={{ width: `calc(${String(max).length + 1}ch + 2rem)` }}
         className={cn(
-          "h-9 w-28 rounded-lg border bg-[var(--ordiq-surface)] px-3 text-sm text-[var(--ordiq-ink)] focus:outline-none focus:ring-2 disabled:opacity-50",
+          "h-9 min-w-16 rounded-lg border bg-[var(--ordiq-surface)] px-2 text-sm tabular-nums text-[var(--ordiq-ink)] focus:outline-none focus:ring-2 disabled:opacity-50",
           invalid
             ? "border-red-500 focus:ring-red-500/20"
             : "border-[var(--ordiq-border)] focus:border-[var(--ordiq-maroon)] focus:ring-[var(--ordiq-maroon)]/15",
@@ -128,27 +134,38 @@ function SettingRow({
   htmlFor,
   children,
   muted,
+  inline = false,
 }: {
   title: string;
   description: React.ReactNode;
   htmlFor?: string;
   children: React.ReactNode;
   muted?: boolean;
+  inline?: boolean;
 }) {
   return (
     <div
       className={cn(
-        "flex flex-col gap-2.5 rounded-xl bg-[var(--ordiq-surface-muted)]/60 px-4 py-3 transition-colors hover:bg-[var(--ordiq-surface-muted)] sm:flex-row sm:items-center sm:justify-between sm:gap-6",
+        "@container/setting min-w-0 rounded-xl bg-[var(--ordiq-surface-muted)]/60 px-4 py-3 transition-colors hover:bg-[var(--ordiq-surface-muted)]",
         muted && "opacity-60",
       )}
     >
-      <div className="flex min-w-0 items-center gap-1.5">
-        <label htmlFor={htmlFor} className="text-sm font-semibold text-[var(--ordiq-ink)]">
-          {title}
-        </label>
-        <InfoTip title={title}>{description}</InfoTip>
+      <div className={cn(
+        "flex h-full justify-between gap-3",
+        inline
+          ? "flex-row items-center"
+          : "flex-col @xs/setting:flex-row @xs/setting:items-center",
+      )}>
+        <div className="min-w-0 text-sm leading-6">
+          <label htmlFor={htmlFor} className="font-semibold text-[var(--ordiq-ink)]">
+            {title}
+          </label>
+          <span className="ml-1 inline-flex align-middle">
+            <InfoTip title={title}>{description}</InfoTip>
+          </span>
+        </div>
+        <div className="flex min-h-9 shrink-0 items-center">{children}</div>
       </div>
-      <div className="shrink-0">{children}</div>
     </div>
   );
 }
@@ -157,15 +174,19 @@ function SectionCard({
   icon: Icon,
   title,
   description,
+  columns,
+  footer,
   children,
 }: {
   icon: LucideIcon;
   title: string;
   description: string;
+  columns?: 2 | 3;
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <Card>
+    <Card className="@container">
       <CardHeader className="flex-row items-stretch gap-3 space-y-0 pb-4">
         {/* Plain icon, stretched to the height of the title + description
             beside it (square, so it grows when the description wraps). */}
@@ -179,7 +200,16 @@ function SectionCard({
           <CardDescription className="text-xs">{description}</CardDescription>
         </div>
       </CardHeader>
-      <CardContent className="space-y-2 px-5 pb-5 pt-0">{children}</CardContent>
+      <CardContent className="space-y-3 px-5 pb-5 pt-0">
+        <div className={cn(
+          "grid grid-cols-1 gap-3",
+          columns === 2 && "@xl:grid-cols-2",
+          columns === 3 && "@3xl:grid-cols-3",
+        )}>
+          {children}
+        </div>
+        {footer}
+      </CardContent>
     </Card>
   );
 }
@@ -291,7 +321,7 @@ export function SettingsView() {
   const health = healthQuery.data;
 
   return (
-    <div className="space-y-5 pb-24">
+    <div className="w-full min-w-0 space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--ordiq-ink)]">Settings</h1>
@@ -332,18 +362,8 @@ export function SettingsView() {
             icon={ShieldCheck}
             title="Sign-in security"
             description="How the Dean account signs in to ORDIQ."
-          >
-            <SettingRow
-              title="Two-factor authentication (Google Authenticator)"
-              description="After the password, ask for the 6-digit code from the authenticator app. Recommended for an account that can change official schedules."
-            >
-              <Toggle
-                label="Two-factor authentication"
-                checked={s.twoFactorRequired}
-                onChange={(v) => setSecurity("twoFactorRequired", v)}
-              />
-            </SettingRow>
-            {!s.twoFactorRequired && (
+            columns={3}
+            footer={!s.twoFactorRequired && (
               <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
                 <p className="flex items-center gap-2 font-semibold">
                   <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -355,8 +375,20 @@ export function SettingsView() {
                 </p>
               </div>
             )}
+          >
             <SettingRow
-              title="Failed attempts before lock"
+              title="Two-factor authentication"
+              inline
+              description="After the password, ask for the 6-digit code from Google Authenticator. Recommended for an account that can change official schedules."
+            >
+              <Toggle
+                label="Two-factor authentication"
+                checked={s.twoFactorRequired}
+                onChange={(v) => setSecurity("twoFactorRequired", v)}
+              />
+            </SettingRow>
+            <SettingRow
+              title="Failed login attempts"
               htmlFor="max-attempts"
               description={`Wrong passwords or codes in a row before the account is locked (${rangeText(SETTINGS_LIMITS.maxFailedLoginAttempts, "attempts")}).`}
             >
@@ -387,9 +419,11 @@ export function SettingsView() {
             icon={Timer}
             title="Session & automatic sign-out"
             description="When ORDIQ signs the Dean out on its own."
+            columns={3}
           >
             <SettingRow
               title="Sign out after inactivity"
+              inline
               description="End the session when no one uses ORDIQ for a while, e.g. on a shared or unattended computer."
             >
               <Toggle
@@ -432,9 +466,11 @@ export function SettingsView() {
             icon={Bot}
             title="AI Assistant"
             description="The chat assistant in the side panel and on the AI Assistant page."
+            columns={2}
           >
             <SettingRow
               title="AI Assistant"
+              inline
               description="When off, the AI Assistant is hidden across the app and cannot be used."
             >
               <Toggle

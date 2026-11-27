@@ -225,6 +225,8 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
         ? allMessages.slice(0, retryIndex - 1)
         : allMessages;
   const lastMessageId = messages.at(-1)?.id;
+  // The latest message has Edit; earlier messages have Revert.
+  const latestUserId = [...messages].reverse().find((m) => m.role === "user")?.id;
 
   const chat = useMutation({
     mutationFn: async ({
@@ -272,6 +274,33 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
       if (!vars.retryMessageId && !vars.editMessageId) setInputText((current) => current || vars.prompt);
     },
     onSettled: () => setPending(null),
+  });
+
+  /** Goes back to before a message, unsent; its text returns to the message box. */
+  const revert = useMutation({
+    mutationFn: async (vars: { conversationId: string; messageId: string }) => {
+      const res = await fetch("/api/v1/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "revert_conversation", ...vars }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        throw new Error(err.error?.message ?? "The chat could not go back to that message. Please try again.");
+      }
+      return (await res.json()) as { prompt: string };
+    },
+    onMutate: () => setError(null),
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: ["ai-state"] });
+      setInputText(data.prompt);
+      requestAnimationFrame(() => {
+        const el = inputRef.current;
+        el?.focus();
+        el?.setSelectionRange(el.value.length, el.value.length);
+      });
+    },
+    onError: (err) => setError(err instanceof Error ? err.message : "The chat could not go back to that message."),
   });
 
   // Scroll the message list itself; scrollIntoView would also nudge the
@@ -565,7 +594,7 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
           </p>
         )}
 
-        {messages.map((msg) => {
+        {messages.map((msg, index) => {
           const isUser = msg.role === "user";
           const revealing = !isUser && msg.id === revealId;
           const proposal = msg.parts?.some((p) => p.kind === "proposal_card");
@@ -577,10 +606,24 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
                 <UserMessage
                   compact
                   content={msg.content}
-                  disabled={chat.isPending}
-                  onResend={(text) => {
-                    if (!chat.isPending) chat.mutate({ prompt: text, editMessageId: msg.id });
-                  }}
+                  disabled={chat.isPending || revert.isPending}
+                  onResend={
+                    msg.id === latestUserId
+                      ? (text) => {
+                          if (!chat.isPending) chat.mutate({ prompt: text, editMessageId: msg.id });
+                        }
+                      : undefined
+                  }
+                  laterCount={messages.length - index - 1}
+                  onRevert={
+                    msg.id === latestUserId
+                      ? undefined
+                      : () => {
+                          if (conversation && !chat.isPending) {
+                            revert.mutate({ conversationId: conversation.id, messageId: msg.id });
+                          }
+                        }
+                  }
                   bubbleClassName="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl bg-[var(--ordiq-maroon)] p-3.5 text-white shadow-xs"
                 />
               ) : (
@@ -710,7 +753,7 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
             }}
             placeholder="Ask about this term's schedule…"
             aria-label="Chat message input"
-            className="max-h-[120px] w-full resize-none bg-transparent py-1 text-xs text-[var(--ordiq-ink)] placeholder:text-[var(--ordiq-muted)] focus:outline-none"
+            className="no-scrollbar max-h-[120px] w-full resize-none bg-transparent py-1 text-xs text-[var(--ordiq-ink)] placeholder:text-[var(--ordiq-muted)] focus:outline-none"
           />
           <button
             type="submit"

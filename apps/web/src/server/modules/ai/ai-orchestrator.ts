@@ -644,7 +644,9 @@ export async function runAiAssistantTurn(
   const input: ChatTurnInput = request.retryMessageId
     ? { ...request, prompt: takeBackFallbackReply(conv, request.retryMessageId) }
     : request;
-  if (request.editMessageId) rewindBeforeMessage(conv, request.editMessageId, input.prompt);
+  if (request.editMessageId) rewindBeforeMessage(conv, request.editMessageId, "EDIT_NOT_AVAILABLE");
+  // A conversation emptied by an edit or a revert is named after its new first message.
+  if (conv && conv.messages.length === 0 && !conv.title) conv.title = input.prompt.slice(0, 60);
   if (!conv) {
     conv = {
       id: input.conversationId ?? crypto.randomUUID(),
@@ -806,23 +808,49 @@ function takeBackFallbackReply(conv: ConversationRecord | undefined, replyId: st
 }
 
 /**
- * For "Edit message": takes the conversation back to just before one of the
- * Dean's messages, removing it and every message after it, so the edited
- * text is answered in its place. Directives, generation runs and proposals
- * created by the removed replies stay where they are (Rules & Preferences,
- * Schedules, Proposals); only the chat goes back.
+ * For "Edit message" and "Revert": takes the conversation back to just before
+ * one of the Dean's messages, removing it and every message after it.
+ * Directives, generation runs and proposals created by the removed replies
+ * stay where they are (Rules & Preferences, Schedules, Proposals); only the
+ * chat goes back. Returns how many messages were removed.
  */
-function rewindBeforeMessage(conv: ConversationRecord | undefined, messageId: string, newPrompt: string): void {
+function rewindBeforeMessage(
+  conv: ConversationRecord | undefined,
+  messageId: string,
+  code: "EDIT_NOT_AVAILABLE" | "REVERT_NOT_AVAILABLE",
+): number {
   const messages = conv?.messages ?? [];
   const index = messages.findIndex((m) => m.id === messageId);
   if (!conv || index < 0 || messages[index]?.role !== "user") {
-    throw new AppError("EDIT_NOT_AVAILABLE", "That message can no longer be edited.", 409, { messageId });
+    throw new AppError(
+      code,
+      code === "EDIT_NOT_AVAILABLE"
+        ? "That message can no longer be edited."
+        : "The chat can no longer go back to that message.",
+      409,
+      { messageId },
+    );
   }
-  // A conversation still named after its first message follows the edit.
-  if (index === 0 && conv.title === messages[0]?.content.slice(0, 60)) {
-    conv.title = newPrompt.slice(0, 60);
-  }
-  messages.splice(index);
+  // A conversation still named after its first message is named afresh by
+  // the next message sent (an empty title falls back to the first message).
+  if (index === 0 && conv.title === messages[0]?.content.slice(0, 60)) conv.title = "";
+  return messages.splice(index).length;
+}
+
+/**
+ * "Revert": takes a conversation back to before one of the Dean's messages
+ * without sending anything; the page puts that message's text back in the
+ * message box. Returns the message's text and how many messages were removed.
+ */
+export function revertConversation(
+  conversationId: string,
+  messageId: string,
+): { conversationId: string; prompt: string; removed: number } {
+  const conv = getMasterDataState().conversations.get(conversationId);
+  const prompt = conv?.messages.find((m) => m.id === messageId)?.content ?? "";
+  const removed = rewindBeforeMessage(conv, messageId, "REVERT_NOT_AVAILABLE");
+  if (conv) conv.updatedAt = new Date().toISOString();
+  return { conversationId, prompt, removed };
 }
 
 function appendAssistantMessage(

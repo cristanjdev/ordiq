@@ -4,7 +4,7 @@ import { canAskAgain, PROVIDER_FALLBACK_NOTE, withoutFallbackNote } from "@/lib/
 import { setAuditSinkForTests } from "../../platform/audit";
 import { generateSmallFixture, loadFixtureIntoStore } from "../fixtures/fixture.generator";
 import { getMasterDataState, resetMasterDataState } from "../master-data/master-data.store";
-import { runAiAssistantTurn, SYSTEM_PROMPT_V1 } from "./ai-orchestrator";
+import { revertConversation, runAiAssistantTurn, SYSTEM_PROMPT_V1 } from "./ai-orchestrator";
 import { runLiveAssistantTurn } from "./live-assistant";
 import { DEFAULT_LLM_MODELS, type LlmConfig, providerOptionsFor, resolveLlmConfig } from "./llm-provider";
 import { clearCapturedLlmEgressPayloads, getCapturedLlmEgressPayloads } from "./privacy-gateway";
@@ -296,6 +296,32 @@ describe("live assistant turn (mock provider)", () => {
       await expect(
         runAiAssistantTurn({ termCode: TERM, conversationId, prompt: "Hello", editMessageId }),
       ).rejects.toMatchObject({ code: "EDIT_NOT_AVAILABLE", statusCode: 409 });
+    }
+    expect(conv()?.messages).toHaveLength(2);
+  });
+
+  it("reverts to before a message without sending anything, handing its text back", async () => {
+    const first = await runAiAssistantTurn({ termCode: TERM, prompt: "Is the data ready for generation?" });
+    const conversationId = first.conversationId;
+    const second = await runAiAssistantTurn({ termCode: TERM, conversationId, prompt: "How is room utilization?" });
+    const conv = () => getMasterDataState().conversations.get(conversationId);
+
+    const reverted = revertConversation(conversationId, second.userMessage.id);
+    expect(reverted).toEqual({ conversationId, prompt: "How is room utilization?", removed: 2 });
+    expect(conv()?.messages.map((m) => m.id)).toEqual([first.userMessage.id, first.assistantMessage.id]);
+
+    // Reverting the first message empties the chat; the next message names it afresh.
+    expect(revertConversation(conversationId, first.userMessage.id).removed).toBe(2);
+    expect(conv()?.messages).toHaveLength(0);
+    await runAiAssistantTurn({ termCode: TERM, conversationId, prompt: "Check conflicts in the current schedule" });
+    expect(conv()?.title).toBe("Check conflicts in the current schedule");
+
+    // Only one of the Dean's messages still in the chat can be reverted to.
+    const reply = conv()?.messages[1]?.id ?? "";
+    for (const messageId of [second.userMessage.id, reply, "missing"]) {
+      expect(() => revertConversation(conversationId, messageId)).toThrow(
+        expect.objectContaining({ code: "REVERT_NOT_AVAILABLE", statusCode: 409 }),
+      );
     }
     expect(conv()?.messages).toHaveLength(2);
   });
