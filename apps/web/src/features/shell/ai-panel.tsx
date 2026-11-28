@@ -83,7 +83,7 @@ const GREETING = `Ask the assistant about this term's schedule, for example:
 • Conflicts and unscheduled classes
 • Faculty loads and room usage
 • Alternative time slots for a class
-• Generating new candidate schedules
+• Generating the optimal schedule
 
 Answers use the live schedule data. Changes are applied only by the Dean in the workspace.`;
 
@@ -554,11 +554,12 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
               </div>
             </>
           )}
-          {isMobileDrawer && onClose && (
+          {onClose && (
             <button
               type="button"
               onClick={onClose}
               aria-label="Close AI panel"
+              title="Close"
               className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--ordiq-muted)] transition hover:bg-[var(--ordiq-surface-muted)] hover:text-[var(--ordiq-ink)]"
             >
               <X className="h-4 w-4" />

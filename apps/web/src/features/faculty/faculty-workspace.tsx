@@ -302,9 +302,9 @@ export function FacultyWorkspace() {
       {/* Main Table Container Card */}
       <Card>
         {/* Toolbar: + Add, Import, Export, Search, Filters */}
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between p-3.5">
+        <div className="flex flex-wrap items-center gap-2.5 p-3.5">
           {/* Left Action Buttons (Dashboard consistent style) */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -344,15 +344,15 @@ export function FacultyWorkspace() {
           </div>
 
           {/* Right Search & Filters */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex h-8 items-center gap-2 rounded-md border border-[var(--ordiq-border)] bg-[var(--ordiq-surface-muted)] px-2.5 text-xs">
+          <div className="flex min-w-[min(100%,36rem)] flex-1 flex-wrap items-center justify-end gap-2">
+            <div className="flex h-8 min-w-[12rem] flex-1 items-center gap-2 rounded-md border border-[var(--ordiq-border)] bg-[var(--ordiq-surface-muted)] px-2.5 text-xs">
               <Search className="h-3.5 w-3.5 text-[var(--ordiq-muted)]" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search faculty..."
-                className="w-48 sm:w-56 bg-transparent text-xs text-[var(--ordiq-ink)] placeholder:text-[var(--ordiq-muted)] focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-xs text-[var(--ordiq-ink)] placeholder:text-[var(--ordiq-muted)] focus:outline-none"
               />
             </div>
 
@@ -389,16 +389,17 @@ export function FacultyWorkspace() {
 
         {/* Table Content (Original Faculty Table Columns) */}
         <TableRefreshBar active={facultyQuery.isFetching && !facultyQuery.isLoading} />
-        <div className="overflow-x-auto no-scrollbar">
-          <table className="w-full min-w-[880px] border-collapse text-xs">
+        {/* A container: narrower than 70rem, two columns step out so the table fits. */}
+        <div className="@container overflow-x-auto ordiq-scroll-shadow">
+          <table className="w-full min-w-[880px] border-collapse text-xs @max-[70rem]:min-w-[700px]">
             <thead>
               <tr className="bg-[var(--ordiq-surface-muted)] text-[11px] font-semibold uppercase tracking-wider text-[var(--ordiq-muted)]">
                 <th className="px-4 py-2.5 text-left whitespace-nowrap">Faculty Member</th>
-                <th className="px-4 py-2.5 text-center whitespace-nowrap">Privacy Alias</th>
+                <th className="px-4 py-2.5 text-center whitespace-nowrap @max-[70rem]:hidden">Privacy Alias</th>
                 <th className="px-4 py-2.5 text-center whitespace-nowrap">Department</th>
                 <th className="px-4 py-2.5 text-center whitespace-nowrap">Employment Type</th>
                 <th className="px-4 py-2.5 text-center whitespace-nowrap">Specialization</th>
-                <th className="px-4 py-2.5 text-center whitespace-nowrap">Highest Degree</th>
+                <th className="px-4 py-2.5 text-center whitespace-nowrap @max-[70rem]:hidden">Highest Degree</th>
                 <th className="px-4 py-2.5 text-center whitespace-nowrap">Max Load</th>
                 <th className="px-4 py-2.5 text-center whitespace-nowrap">Status</th>
                 <th className="px-4 py-2.5 text-center whitespace-nowrap">Actions</th>
@@ -439,9 +440,10 @@ export function FacultyWorkspace() {
                         </div>
                         <div className="font-mono text-[10px] text-[var(--ordiq-muted)]">
                           {faculty.code}
+                          <span className="hidden @max-[70rem]:inline"> · {faculty.alias}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-2.5 text-center whitespace-nowrap">
+                      <td className="px-4 py-2.5 text-center whitespace-nowrap @max-[70rem]:hidden">
                         <span
                           className="inline-block rounded border border-[var(--ordiq-border)] bg-[var(--ordiq-surface-muted)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--ordiq-ink)]"
                           title="Privacy code used instead of the faculty member's real name when using the AI Assistant (Data Privacy Act compliant)."
@@ -466,7 +468,7 @@ export function FacultyWorkspace() {
                           <span className="text-[11px] italic text-[var(--ordiq-muted)]">Not on record</span>
                         )}
                       </td>
-                      <td className="px-4 py-2.5 text-center whitespace-nowrap text-[var(--ordiq-ink)]">
+                      <td className="px-4 py-2.5 text-center whitespace-nowrap text-[var(--ordiq-ink)] @max-[70rem]:hidden">
                         {isOnRecord(faculty.education) ? (
                           faculty.education
                         ) : (

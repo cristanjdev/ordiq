@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import * as React from "react";
+import { useScrollbarActivity } from "@/lib/use-scrollbar-activity";
 
 export interface TermOption {
   id: string;
@@ -109,6 +110,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         },
       }),
   );
+
+  // Scrollbars everywhere show only while their area scrolls (see globals.css).
+  useScrollbarActivity();
 
   return (
     <QueryClientProvider client={queryClient}>

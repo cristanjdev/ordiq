@@ -482,8 +482,8 @@ export function CurriculumWorkspace() {
         </div>
 
         {/* Toolbar: Add, Import, Export, Search, Filters */}
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between p-3 sm:px-4">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5 p-3 sm:px-4">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -513,15 +513,15 @@ export function CurriculumWorkspace() {
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex h-8 items-center gap-2 rounded-md border border-[var(--ordiq-border)] bg-[var(--ordiq-surface-muted)] px-2.5 text-xs">
+          <div className="flex min-w-[min(100%,36rem)] flex-1 flex-wrap items-center justify-end gap-2">
+            <div className="flex h-8 min-w-[12rem] flex-1 items-center gap-2 rounded-md border border-[var(--ordiq-border)] bg-[var(--ordiq-surface-muted)] px-2.5 text-xs">
               <Search className="h-3.5 w-3.5 text-[var(--ordiq-muted)]" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={`Search ${activeTab}...`}
-                className="w-44 sm:w-56 bg-transparent text-xs text-[var(--ordiq-ink)] placeholder:text-[var(--ordiq-muted)] focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-xs text-[var(--ordiq-ink)] placeholder:text-[var(--ordiq-muted)] focus:outline-none"
               />
             </div>
 
@@ -581,7 +581,7 @@ export function CurriculumWorkspace() {
         {activeTab === "subjects" && (
           <div>
             <TableRefreshBar active={subjectsQuery.isFetching && !subjectsQuery.isLoading} />
-            <div className="overflow-x-auto no-scrollbar">
+            <div className="overflow-x-auto ordiq-scroll-shadow">
               <table className="w-full min-w-[860px] border-collapse text-xs">
                 <thead>
                   <tr className="bg-[var(--ordiq-surface-muted)] text-[11px] font-semibold uppercase tracking-wider text-[var(--ordiq-muted)]">
@@ -708,7 +708,7 @@ export function CurriculumWorkspace() {
         {activeTab === "sections" && (
           <div>
             <TableRefreshBar active={sectionsQuery.isFetching && !sectionsQuery.isLoading} />
-            <div className="overflow-x-auto no-scrollbar">
+            <div className="overflow-x-auto ordiq-scroll-shadow">
               <table className="w-full min-w-[700px] border-collapse text-xs">
                 <thead>
                   <tr className="bg-[var(--ordiq-surface-muted)] text-[11px] font-semibold uppercase tracking-wider text-[var(--ordiq-muted)]">
@@ -808,7 +808,7 @@ export function CurriculumWorkspace() {
         {activeTab === "offerings" && (
           <div>
             <TableRefreshBar active={offeringsQuery.isFetching && !offeringsQuery.isLoading} />
-            <div className="overflow-x-auto no-scrollbar">
+            <div className="overflow-x-auto ordiq-scroll-shadow">
               <table className="w-full min-w-[920px] border-collapse text-xs">
                 <thead>
                   <tr className="bg-[var(--ordiq-surface-muted)] text-[11px] font-semibold uppercase tracking-wider text-[var(--ordiq-muted)]">

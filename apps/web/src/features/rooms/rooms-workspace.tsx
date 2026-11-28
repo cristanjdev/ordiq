@@ -312,8 +312,8 @@ export function RoomsWorkspace() {
       {/* Rooms Directory Table */}
       <Card>
         {/* Toolbar: + Add, Import, Export, Search, Filters */}
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between p-3.5">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5 p-3.5">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -345,15 +345,15 @@ export function RoomsWorkspace() {
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex h-8 items-center gap-2 rounded-md border border-[var(--ordiq-border)] bg-[var(--ordiq-surface-muted)] px-2.5 text-xs">
+          <div className="flex min-w-[min(100%,36rem)] flex-1 flex-wrap items-center justify-end gap-2">
+            <div className="flex h-8 min-w-[12rem] flex-1 items-center gap-2 rounded-md border border-[var(--ordiq-border)] bg-[var(--ordiq-surface-muted)] px-2.5 text-xs">
               <Search className="h-3.5 w-3.5 text-[var(--ordiq-muted)]" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search room code, name, equipment..."
-                className="w-44 sm:w-56 bg-transparent text-xs text-[var(--ordiq-ink)] placeholder:text-[var(--ordiq-muted)] focus:outline-none"
+                className="w-full min-w-0 bg-transparent text-xs text-[var(--ordiq-ink)] placeholder:text-[var(--ordiq-muted)] focus:outline-none"
               />
             </div>
 
@@ -386,16 +386,17 @@ export function RoomsWorkspace() {
 
         {/* Table Content */}
         <TableRefreshBar active={roomsQuery.isFetching && !roomsQuery.isLoading} />
-        <div className="overflow-x-auto no-scrollbar">
-          <table className="w-full min-w-[880px] border-collapse text-xs">
+        {/* A container: narrower than 80rem, Facility Name steps out so the table fits. */}
+        <div className="@container overflow-x-auto ordiq-scroll-shadow">
+          <table className="w-full min-w-[880px] border-collapse text-xs @max-[80rem]:min-w-[700px]">
             <thead>
               <tr className="bg-[var(--ordiq-surface-muted)] text-[11px] font-semibold uppercase tracking-wider text-[var(--ordiq-muted)]">
                 <th className="px-4 py-2.5 text-left whitespace-nowrap">Room Code</th>
-                <th className="px-4 py-2.5 text-center whitespace-nowrap">Facility Name</th>
+                <th className="px-4 py-2.5 text-center whitespace-nowrap @max-[80rem]:hidden">Facility Name</th>
                 <th className="px-4 py-2.5 text-center whitespace-nowrap">Type</th>
-                <th className="px-4 py-2.5 text-center whitespace-nowrap">Seating Capacity</th>
-                <th className="px-4 py-2.5 text-center whitespace-nowrap">Room Availability</th>
-                <th className="px-4 py-2.5 text-center whitespace-nowrap">Department Allocation / Restrictions</th>
+                <th className="px-4 py-2.5 text-center whitespace-nowrap @max-[80rem]:whitespace-normal">Seating Capacity</th>
+                <th className="px-4 py-2.5 text-center whitespace-nowrap @max-[80rem]:whitespace-normal">Room Availability</th>
+                <th className="px-4 py-2.5 text-center whitespace-nowrap @max-[80rem]:whitespace-normal">Department Allocation / Restrictions</th>
                 <th className="px-4 py-2.5 text-center whitespace-nowrap">Status</th>
                 <th className="px-4 py-2.5 text-center whitespace-nowrap">Actions</th>
               </tr>
@@ -430,10 +431,13 @@ export function RoomsWorkspace() {
                       key={room.code}
                       className="hover:bg-[var(--ordiq-surface-muted)]/60 transition-colors"
                     >
-                      <td className="px-4 py-2.5 text-left font-mono text-[11px] font-bold text-[var(--ordiq-ink)] whitespace-nowrap">
-                        {room.code}
+                      <td className="px-4 py-2.5 text-left whitespace-nowrap">
+                        <div className="font-mono text-[11px] font-bold text-[var(--ordiq-ink)]">{room.code}</div>
+                        <div className="hidden max-w-[12rem] truncate text-[10px] font-medium text-[var(--ordiq-muted)] @max-[80rem]:block">
+                          {room.name}
+                        </div>
                       </td>
-                      <td className="px-4 py-2.5 text-center font-medium text-[var(--ordiq-ink)] whitespace-nowrap">
+                      <td className="px-4 py-2.5 text-center font-medium text-[var(--ordiq-ink)] whitespace-nowrap @max-[80rem]:hidden">
                         {room.name}
                       </td>
                       <td className="px-4 py-2.5 text-center whitespace-nowrap">

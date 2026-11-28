@@ -998,7 +998,7 @@ export function ScheduleWorkspace() {
               </div>
             ) : (
               /* Time Grid View */
-              <div className="overflow-x-auto no-scrollbar rounded-xl border border-[var(--ordiq-border)]">
+              <div className="overflow-x-auto ordiq-scroll-shadow rounded-xl border border-[var(--ordiq-border)]">
                 <table className="w-full min-w-[850px] border-collapse text-xs table-fixed">
                   <thead className="bg-[var(--ordiq-surface-muted)] sticky top-0 z-10">
                     <tr className="border-b border-[var(--ordiq-border)] text-[11px] font-semibold text-[var(--ordiq-muted)] uppercase tracking-wider">
@@ -1135,7 +1135,7 @@ export function ScheduleWorkspace() {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-x-auto no-scrollbar">
+            <div className="overflow-x-auto ordiq-scroll-shadow">
               <table className="w-full min-w-[700px] text-sm">
                 <thead className="bg-[var(--ordiq-surface-muted)] text-[11px] uppercase tracking-wider text-[var(--ordiq-muted)]">
                   <tr>

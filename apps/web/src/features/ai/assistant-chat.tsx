@@ -1413,7 +1413,7 @@ export function UserMessage({
     // Appear when the message is hovered (or an action has keyboard focus);
     // touch screens, which cannot hover, always show them. Hidden while a reply is on its way.
     "flex shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--ordiq-muted)] transition-[opacity,background-color,color] duration-200 hover:bg-[var(--ordiq-surface-muted)] hover:text-[var(--ordiq-ink)] disabled:invisible [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/msg:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100",
-    compact ? "mt-2 h-6 w-6" : "mt-1.5 h-7 w-7",
+    compact ? "h-6 w-6" : "h-7 w-7",
   );
   const iconClass = compact ? "h-3 w-3" : "h-3.5 w-3.5";
   const btnSize = compact ? "px-3 py-1 text-[11px]" : "px-3.5 py-1.5 text-xs";
@@ -1426,7 +1426,7 @@ export function UserMessage({
 
   return (
     <div className="group/msg w-full">
-      <div className="flex w-full items-start justify-end gap-0.5">
+      <div className="flex w-full items-center justify-end gap-0.5">
         {onRevert && (
           <button
             type="button"

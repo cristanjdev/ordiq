@@ -68,26 +68,52 @@ body {
   scrollbar-width: none;
 }
 
-/* Modern sleek scrollbar for dashboard panels */
-.ordiq-scrollbar::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+/* Scrollbars, app-wide: thin, with no arrow buttons and no track. The thumb
+   fades in while an area scrolls and out shortly after: useScrollbarActivity
+   sets --ordiq-sb (0 to 1) on that element. Every element starts at 0 so a
+   scrolling area never lends its strength to the areas inside it; the thumb
+   (a pseudo-element, not matched by *) takes its own element's value. It is
+   also shown while the pointer is on it. `.no-scrollbar` still hides one fully. */
+* {
+  --ordiq-sb: 0;
 }
-.ordiq-scrollbar::-webkit-scrollbar-track {
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
   background: transparent;
 }
-.ordiq-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(140, 120, 125, 0.25);
+*::-webkit-scrollbar-thumb {
+  background: rgba(140, 120, 125, calc(0.45 * var(--ordiq-sb, 0)));
   border-radius: 9999px;
 }
-.ordiq-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(140, 120, 125, 0.45);
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(140, 120, 125, 0.65);
 }
 @supports not selector(::-webkit-scrollbar) {
-  .ordiq-scrollbar {
+  * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(140, 120, 125, 0.3) transparent;
+    scrollbar-color: rgba(140, 120, 125, calc(0.45 * var(--ordiq-sb, 0))) transparent;
   }
+}
+
+/* A wide table in a narrower card: a soft shadow on the side that has more
+   columns to scroll to. The two surface-coloured covers scroll with the
+   content (local) and hide each shadow once that edge is reached; the
+   shadows stay put at the card's edges (scroll). */
+.ordiq-scroll-shadow {
+  background:
+    linear-gradient(to right, var(--ordiq-surface) 30%, transparent) left center / 3rem 100% no-repeat local,
+    linear-gradient(to left, var(--ordiq-surface) 30%, transparent) right center / 3rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(60, 20, 28, 0.16), transparent) left center / 0.9rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(60, 20, 28, 0.16), transparent) right center / 0.9rem 100% no-repeat scroll;
 }
 
 @keyframes indeterminate-progress {

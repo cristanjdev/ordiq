@@ -96,18 +96,28 @@ export const SIDEBAR_NAV_ITEMS: readonly NavItem[] = [
 const AI_PANEL_TRANSITION_MS = 300;
 
 const DOCKED_QUERY = "(min-width: 1536px)";
+/**
+ * Wide enough for the expanded sidebar, the docked AI panel and a full page
+ * side by side. Below this, the sidebar narrows to icons while the panel is
+ * docked, so the page keeps room for its toolbars and tables.
+ */
+const ROOM_FOR_BOTH_QUERY = "(min-width: 1920px)";
 
-/** True at the 2xl breakpoint, where the AI panel docks beside the page. */
-function useIsDockedViewport(): boolean {
+function useMediaQuery(query: string): boolean {
   return React.useSyncExternalStore(
     (onChange) => {
-      const mq = window.matchMedia(DOCKED_QUERY);
+      const mq = window.matchMedia(query);
       mq.addEventListener("change", onChange);
       return () => mq.removeEventListener("change", onChange);
     },
-    () => window.matchMedia(DOCKED_QUERY).matches,
+    () => window.matchMedia(query).matches,
     () => false,
   );
+}
+
+/** True at the 2xl breakpoint, where the AI panel docks beside the page. */
+function useIsDockedViewport(): boolean {
+  return useMediaQuery(DOCKED_QUERY);
 }
 
 export function AppShell({
@@ -129,12 +139,36 @@ export function AppShell({
   } = useShell();
   const newTerm = useNewTermDialog();
   const [darkMode, setDarkMode] = React.useState(false);
+  // The Dean's saved choice (expanded or icons only).
   const [sidebarOpen, setSidebarOpen] = React.useState(initialSidebarOpen);
+  // While the docked AI panel leaves too little room, the sidebar shows icons
+  // only, without changing the saved choice; it comes back when the panel
+  // closes. Expanding it by hand while the panel is open is still possible.
+  const isDocked = useIsDockedViewport();
+  const roomForBoth = useMediaQuery(ROOM_FOR_BOTH_QUERY);
+  const panelCrowdsPage = isDocked && aiPanelOpen && !roomForBoth;
+  const [expandBesidePanel, setExpandBesidePanel] = React.useState(false);
+  React.useEffect(() => {
+    if (!aiPanelOpen) setExpandBesidePanel(false);
+  }, [aiPanelOpen]);
+  const sidebarExpanded = sidebarOpen && (!panelCrowdsPage || expandBesidePanel);
   const toggleSidebar = React.useCallback(() => {
+    if (panelCrowdsPage) {
+      if (sidebarExpanded) {
+        setExpandBesidePanel(false);
+      } else {
+        setExpandBesidePanel(true);
+        if (!sidebarOpen) {
+          setSidebarOpen(true);
+          saveSidebarOpen(true);
+        }
+      }
+      return;
+    }
     const next = !sidebarOpen;
     setSidebarOpen(next);
     saveSidebarOpen(next);
-  }, [sidebarOpen]);
+  }, [panelCrowdsPage, sidebarExpanded, sidebarOpen]);
   const [navigatingHref, setNavigatingHref] = React.useState<string | null>(null);
 
   // Clear navigating state when pathname updates
@@ -206,7 +240,6 @@ export function AppShell({
   // AI panel animation. The panel is mounted on first open and then kept
   // mounted, so opening again only flips classes (no rebuild mid-animation).
   // The docked workspace margin follows the same timing as the panel slide.
-  const isDocked = useIsDockedViewport();
   const [aiPanelMounted, setAiPanelMounted] = React.useState(aiPanelOpen);
   const [aiPanelShown, setAiPanelShown] = React.useState(aiPanelOpen);
   // True once the closing slide has finished; the panel is then hidden from
@@ -332,7 +365,7 @@ export function AppShell({
             <div
               className={cn(
                 "flex items-center gap-3",
-                sidebarOpen && "xl:w-[232px] xl:justify-between",
+                sidebarExpanded && "xl:w-[232px] xl:justify-between",
               )}
             >
               <div className="flex items-center gap-3">
@@ -448,7 +481,7 @@ export function AppShell({
         <div
           className={cn(
             "group/sidebar relative z-40 hidden h-full shrink-0 bg-[#230306] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:block",
-            sidebarOpen ? "w-64" : "w-[72px]",
+            sidebarExpanded ? "w-64" : "w-[72px]",
           )}
         >
           <div className="h-full overflow-hidden">
@@ -475,11 +508,11 @@ export function AppShell({
                       key={item.href}
                       href={item.href}
                       aria-label={item.label}
-                      title={!sidebarOpen ? item.label : undefined}
+                      title={!sidebarExpanded ? item.label : undefined}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
                         "flex h-9 shrink-0 items-center overflow-hidden rounded-md text-xs font-medium transition-colors relative group focus-visible:outline-2 focus-visible:outline-amber-400",
-                        !sidebarOpen
+                        !sidebarExpanded
                           ? "text-white/75 hover:text-white"
                           : isItemActive
                             ? "bg-white/10 text-white font-semibold"
@@ -499,10 +532,10 @@ export function AppShell({
                         />
                       </span>
                       <span
-                        aria-hidden={!sidebarOpen}
+                        aria-hidden={!sidebarExpanded}
                         className={cn(
                           "whitespace-nowrap pr-3 transition-opacity duration-200 motion-reduce:transition-none",
-                          sidebarOpen ? "opacity-100" : "opacity-0",
+                          sidebarExpanded ? "opacity-100" : "opacity-0",
                         )}
                       >
                         {item.label}
@@ -514,10 +547,10 @@ export function AppShell({
 
               {/* Institutional Footer */}
               <div
-                aria-hidden={!sidebarOpen}
+                aria-hidden={!sidebarExpanded}
                 className={cn(
                   "relative z-10 w-64 shrink-0 bg-gradient-to-b from-transparent via-black/15 to-black/35 px-4 pt-6 pb-4 text-xs text-white/80 transition-opacity duration-200 motion-reduce:transition-none",
-                  sidebarOpen ? "opacity-100" : "opacity-0",
+                  sidebarExpanded ? "opacity-100" : "opacity-0",
                 )}
               >
                 <div className="flex items-center gap-2 font-medium text-white">
@@ -551,9 +584,9 @@ export function AppShell({
           <button
             type="button"
             onClick={toggleSidebar}
-            aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-            title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-            aria-expanded={sidebarOpen}
+            aria-label={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"}
+            title={sidebarExpanded ? "Collapse sidebar" : "Expand sidebar"}
+            aria-expanded={sidebarExpanded}
             aria-controls="desktop-navigation"
             className="absolute top-1/2 -right-4 z-20 flex h-11 w-8 -translate-x-1.5 -translate-y-1/2 cursor-pointer items-center justify-end border-0 bg-transparent p-0 text-white/70 opacity-0 transition-[opacity,translate,color] duration-300 ease-in-out group-hover/sidebar:translate-x-0 group-hover/sidebar:opacity-100 focus-visible:translate-x-0 focus-visible:opacity-100 [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ordiq-orange)] motion-reduce:transition-none"
           >
@@ -565,7 +598,7 @@ export function AppShell({
               strokeWidth={2.5}
               className={cn(
                 "pointer-events-none relative mr-1.5 h-4 w-4 transition-transform duration-300 ease-in-out motion-reduce:transition-none",
-                !sidebarOpen && "rotate-180",
+                !sidebarExpanded && "rotate-180",
               )}
               aria-hidden="true"
             />
@@ -669,7 +702,7 @@ export function AppShell({
             "flex-1 min-w-0 min-h-0 h-full transition-[margin-right] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
             onAssistantPage ? "overflow-hidden" : "overflow-y-auto p-3 sm:p-5 lg:p-6",
             // Resize alongside the slide in both directions, without an end-of-close jump.
-            isDocked && aiPanelShown && "mr-92",
+            isDocked && aiPanelShown && "mr-112 min-[1800px]:mr-128",
           )}
         >
           <div className={onAssistantPage ? "h-full" : "mx-auto max-w-7xl"}>
@@ -693,7 +726,7 @@ export function AppShell({
             inert={!aiPanelOpen}
             className={cn(
               isDocked
-                ? "absolute inset-y-0 right-0 z-30 w-92"
+                ? "absolute inset-y-0 right-0 z-30 w-112 min-[1800px]:w-128"
                 : "fixed inset-0 top-16 z-40 flex justify-end",
               (!aiPanelShown || aiPanelClosed) && "pointer-events-none",
               aiPanelClosed && "invisible",
@@ -713,7 +746,7 @@ export function AppShell({
               aria-label="AI Assistant"
               className={cn(
                 "relative flex h-full min-h-0 flex-col border-l border-[var(--ordiq-border)] bg-[var(--ordiq-surface)]",
-                isDocked ? "w-full shadow-xs" : "w-full max-w-sm sm:max-w-md shadow-2xl",
+                isDocked ? "w-full shadow-xs" : "w-full max-w-md sm:max-w-lg shadow-2xl",
                 "transform-gpu transition-[translate] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                 aiPanelShown ? "translate-x-0" : "translate-x-full",
               )}

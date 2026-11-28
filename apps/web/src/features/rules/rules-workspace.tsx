@@ -697,7 +697,7 @@ export function RulesWorkspace() {
         {/* Tab 1: Hard Constraints Table */}
         {activeTab === "constraints" && (
           <div>
-            <div className="overflow-x-auto no-scrollbar">
+            <div className="overflow-x-auto ordiq-scroll-shadow">
               <table className="w-full min-w-[860px] border-collapse text-xs">
                 <thead>
                   <tr className="bg-[var(--ordiq-surface-muted)] text-[11px] font-semibold uppercase tracking-wider text-[var(--ordiq-muted)]">
@@ -836,7 +836,7 @@ export function RulesWorkspace() {
         {activeTab === "directives" && (
           <div>
             <TableRefreshBar active={directivesQuery.isFetching && !directivesQuery.isLoading} />
-            <div className="overflow-x-auto no-scrollbar">
+            <div className="overflow-x-auto ordiq-scroll-shadow">
               <table className="w-full min-w-[900px] border-collapse text-xs">
                 <thead>
                   <tr className="bg-[var(--ordiq-surface-muted)] text-[11px] font-semibold uppercase tracking-wider text-[var(--ordiq-muted)]">
@@ -957,7 +957,7 @@ export function RulesWorkspace() {
         {activeTab === "fixed-blocks" && (
           <div>
             <TableRefreshBar active={fixedBlocksQuery.isFetching && !fixedBlocksQuery.isLoading} />
-            <div className="overflow-x-auto no-scrollbar">
+            <div className="overflow-x-auto ordiq-scroll-shadow">
               <table className="w-full min-w-[760px] border-collapse text-xs">
                 <thead>
                   <tr className="bg-[var(--ordiq-surface-muted)] text-[11px] font-semibold uppercase tracking-wider text-[var(--ordiq-muted)]">

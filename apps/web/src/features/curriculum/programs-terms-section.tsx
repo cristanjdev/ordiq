@@ -205,7 +205,7 @@ export function ProgramsTermsSection() {
         active={(tab === "programs" ? programsQuery : termsQuery).isFetching &&
           !(tab === "programs" ? programsQuery : termsQuery).isLoading}
       />
-      <div className="overflow-x-auto no-scrollbar">
+      <div className="overflow-x-auto ordiq-scroll-shadow">
         {loadError ? (
           <p className="py-10 text-center text-xs text-[var(--ordiq-muted)]">
             Please sign in with the Dean account to view these records.

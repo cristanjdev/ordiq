@@ -860,7 +860,7 @@ function DataTabsCard(props: {
       </div>
 
       <TableRefreshBar active={props.refreshing && !tabLoading} />
-      <div className="overflow-x-auto no-scrollbar">
+      <div className="overflow-x-auto ordiq-scroll-shadow">
         <table className="w-full border-collapse text-xs whitespace-nowrap">
           <thead className="bg-[var(--ordiq-surface-muted)]">
             <tr className="text-[11px] font-semibold text-[var(--ordiq-muted)]">
@@ -1488,7 +1488,7 @@ function SlotMeetingsModal({
             </button>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain ordiq-scrollbar px-5 py-4 sm:px-7">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-7">
             <div className="mb-3 flex items-center justify-between gap-3 text-[10px] text-[var(--ordiq-muted)]">
               <p className="font-semibold uppercase tracking-[0.14em]">Scheduled subjects</p>
               <p className="tabular-nums sm:text-xs">
@@ -1707,7 +1707,7 @@ function ClassDetailsModal({
           </div>
 
           {/* Time schedules grouped chronologically */}
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain ordiq-scrollbar px-5 py-5 sm:px-7">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5 sm:px-7">
             <div className="flex items-center justify-between gap-2">
               <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--ordiq-muted)]">
                 Weekly meetings
