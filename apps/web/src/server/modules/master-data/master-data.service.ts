@@ -351,6 +351,10 @@ export async function upsertSubject(
         contactHours: input.contactHours,
         lectureHours: input.lectureHours,
         labHours: input.labHours,
+        requiredFacilityType:
+          input.requiredFacilityType === undefined
+            ? (existing?.requiredFacilityType ?? null)
+            : input.requiredFacilityType,
         curriculumVersion: input.curriculumVersion,
         isCurrentCurriculum: input.isCurrentCurriculum,
       };

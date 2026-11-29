@@ -63,9 +63,10 @@ export interface components {
       "type": components["schemas"]["DirectiveType"];
       "weekday"?: components["schemas"]["Weekday"] | null;
       "weight": number;
+      "year_level"?: number | null;
     };
     /** Closed set of chat-driven directive types (D-16). */
-    "DirectiveType": "FACULTY_NOT_ON_DAY" | "FACULTY_TIME_WINDOW" | "SECTION_TIME_WINDOW" | "AVOID_ROOM" | "REQUIRE_ROOM" | "PIN_MEETING" | "ASSIGN_FACULTY" | "SET_WEIGHT";
+    "DirectiveType": "FACULTY_NOT_ON_DAY" | "FACULTY_TIME_WINDOW" | "SECTION_TIME_WINDOW" | "AVOID_ROOM" | "REQUIRE_ROOM" | "PIN_MEETING" | "ASSIGN_FACULTY" | "SET_WEIGHT" | "NO_CLASS_PERIOD" | "YEAR_LEVEL_TIME_WINDOW" | "OVERFLOW_DAY" | "DAY_PAIRS";
     /** Faculty employment classifications from the manuscript. */
     "EmploymentType": "FULL_TIME_PERMANENT" | "FULL_TIME_NON_PERMANENT" | "PART_TIME" | "VISITING";
     /** Structured error body. */
@@ -92,6 +93,7 @@ export interface components {
     "FacultyModel": {
       "code": string;
       "employment_type": components["schemas"]["EmploymentType"];
+      "generic": boolean;
       "max_load_hours": number;
       "max_load_units": number;
       "name": string;
@@ -204,6 +206,7 @@ export interface components {
       "meetings_per_week": number;
       "minutes_per_meeting": number;
       "preassigned_faculty_code"?: string | null;
+      "required_facility_type"?: string | null;
       "required_room_type": components["schemas"]["RoomType"];
       "section_code": string;
       "subject_code": string;
@@ -245,6 +248,7 @@ export interface components {
     "RoomModel": {
       "capacity": number;
       "code": string;
+      "facility_type"?: string | null;
       "name": string;
       "status": string;
       "type": components["schemas"]["RoomType"];

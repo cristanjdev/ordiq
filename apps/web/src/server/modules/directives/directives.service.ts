@@ -35,6 +35,7 @@ export const directiveInputSchema = z
     sectionCode: nullableCode,
     roomCode: nullableCode,
     offeringCode: nullableCode,
+    yearLevel: z.number().int().min(1).max(5).nullable().optional(),
     weekday: weekdaySchema.nullable().optional(),
     startMin: z.number().int().min(0).max(1440).nullable().optional(),
     endMin: z.number().int().min(0).max(1440).nullable().optional(),
@@ -71,6 +72,20 @@ export const directiveInputSchema = z
       case "ASSIGN_FACULTY":
         need("offeringCode", "Choose the offering.");
         need("facultyCode", "Choose the faculty member.");
+        break;
+      case "NO_CLASS_PERIOD":
+        need("startMin", "Set the start of the period with no classes.");
+        need("endMin", "Set the end of the period with no classes.");
+        break;
+      case "YEAR_LEVEL_TIME_WINDOW":
+        need("yearLevel", "Choose the year level.");
+        need("startMin", "Set the start of the allowed hours.");
+        need("endMin", "Set the end of the allowed hours.");
+        break;
+      case "OVERFLOW_DAY":
+        need("weekday", "Choose the overflow day.");
+        break;
+      case "DAY_PAIRS":
         break;
       case "PIN_MEETING":
         ctx.addIssue({
@@ -156,6 +171,7 @@ export async function saveDirective(
         sectionCode: input.sectionCode ?? null,
         roomCode: input.roomCode ?? null,
         offeringCode: input.offeringCode ?? null,
+        yearLevel: input.yearLevel ?? null,
         weekday: input.weekday ?? null,
         startMin: input.startMin ?? null,
         endMin: input.endMin ?? null,
@@ -270,6 +286,7 @@ export async function saveSoftWeights(
           sectionCode: null,
           roomCode: null,
           offeringCode: code,
+          yearLevel: null,
           weekday: null,
           startMin: null,
           endMin: null,

@@ -1,6 +1,9 @@
 import {
   EMPLOYMENT_TYPES,
+  FACILITY_TYPES,
+  parseFacilityType,
   ROOM_TYPES,
+  roomTypeForFacility,
   WEEKDAYS,
 } from "@ordiq/contracts";
 import { z } from "zod";
@@ -9,6 +12,11 @@ import { parseSubjectDepartment, SUBJECT_DEPARTMENTS } from "@/lib/display-label
 export const weekdaySchema = z.enum(WEEKDAYS);
 export const employmentTypeSchema = z.enum(EMPLOYMENT_TYPES);
 export const roomTypeSchema = z.enum(ROOM_TYPES);
+/** A facility type, given as its code or its label ("Physics Lab"). */
+export const facilityTypeSchema = z.preprocess(
+  parseFacilityType,
+  z.enum(FACILITY_TYPES, { message: "Choose one of the college's facility types." }).nullable().optional(),
+);
 
 export const termInputSchema = z
   .object({
@@ -74,6 +82,10 @@ export const subjectInputSchema = z.object({
   contactHours: z.number().int().min(1).max(18),
   lectureHours: z.number().int().min(0).max(12).default(3),
   labHours: z.number().int().min(0).max(12).default(0),
+  // Optional so a re-import without the column keeps the type already saved.
+  requiredFacilityType: facilityTypeSchema.refine((t) => t !== "LECTURE_ROOM", {
+    message: "A laboratory needs a laboratory facility type.",
+  }),
   curriculumVersion: z.string().min(2).max(30).default("2024"),
   isCurrentCurriculum: z.boolean().default(true),
 });
@@ -93,17 +105,33 @@ export const sectionInputSchema = z.object({
 
 export type SectionInput = z.infer<typeof sectionInputSchema>;
 
-export const roomInputSchema = z.object({
-  code: z.string().min(2).max(30),
-  name: z.string().min(2).max(120),
-  type: roomTypeSchema,
-  capacity: z.number().int().min(1).max(300),
-  equipment: z.array(z.string()).default([]),
-  restrictions: z.string().max(300).default(""),
-  status: z.enum(["ACTIVE", "MAINTENANCE", "INACTIVE"]).default("ACTIVE"),
-});
+/**
+ * A room's facility type decides whether it holds lectures or laboratories;
+ * `type` alone (LECTURE or LAB) is still accepted for older workbooks.
+ */
+export const roomInputSchema = z
+  .object({
+    code: z.string().min(2).max(30),
+    name: z.string().min(2).max(120),
+    type: roomTypeSchema.optional(),
+    facilityType: facilityTypeSchema,
+    capacity: z.number().int().min(1).max(300),
+    equipment: z.array(z.string()).default([]),
+    restrictions: z.string().max(300).default(""),
+    status: z.enum(["ACTIVE", "MAINTENANCE", "INACTIVE"]).default("ACTIVE"),
+  })
+  .superRefine((r, ctx) => {
+    if (!r.type && !r.facilityType) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["facilityType"], message: "Choose the facility type." });
+    }
+  })
+  .transform((r) => ({
+    ...r,
+    facilityType: r.facilityType ?? null,
+    type: r.facilityType ? roomTypeForFacility(r.facilityType) : (r.type ?? "LECTURE"),
+  }));
 
-export type RoomInput = z.infer<typeof roomInputSchema>;
+export type RoomInput = z.input<typeof roomInputSchema>;
 
 export const offeringInputSchema = z.object({
   code: z.string().min(2).max(40),

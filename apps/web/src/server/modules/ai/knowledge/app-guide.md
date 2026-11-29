@@ -6,7 +6,7 @@ This guide describes the ORDIQ screens as they are in the current release. When 
 
 The top bar shows the ORDIQ logo, the term selector, the light/dark theme switch, the notifications bell, the Dean's name and the sign-out button. Every page shows data for the term chosen in the term selector. The last entry of the term selector, "+ Add new semester…", adds the next or an upcoming semester: it is filled in as the semester after the latest one, starts as a Draft, and becomes the selected term once saved. Set it to Active when it becomes the current semester.
 
-The left sidebar has: Dashboard, Faculty, Courses & Sections, Rooms & Laboratories, Schedules, Rules & Preferences, Reports, AI Assistant and Settings. On phones the sidebar opens from the menu button at the top left.
+The left sidebar has: Dashboard, Faculty, Subjects, Sections, Facilities, Schedules, Rules & Preferences, Reports, AI Assistant and Settings. On phones the sidebar opens from the menu button at the top left.
 
 The AI chat panel opens from the round ORDIQ button at the bottom right of the screen. On very wide screens it docks beside the page; on smaller screens it slides in as a drawer.
 
@@ -43,13 +43,21 @@ The Faculty page lists the engineering faculty with their employment type (Full-
 - **Qualifications:** the subjects the faculty member can teach and whether they have taught them before.
 - **Preferences:** preferred days, times or rooms, with a weight and a source (faculty survey, set by the Dean, or learned from history).
 
-## Courses & Sections page
+## Teaching subjects outside the specialization
 
-This page has three tabs: Subjects Catalog (subject codes, units, lecture and laboratory hours, and the department each subject belongs to: College of Engineering, College of Education or College of Arts and Sciences; the catalog can be filtered by department, program and year level), Student Sections (section codes and their student counts only; ORDIQ keeps no individual student records) and Course Offerings (which subject is offered to which section this term). Programs and terms are managed here too.
+The Qualifications list of a faculty member, not the Specialization field, decides which subjects the faculty member can be assigned. To let a faculty member teach a subject outside their specialization, add the subject on the Qualifications tab (Faculty page, open the faculty member, Qualifications, Add); the schedule can then give it to them. The Specialization field only describes the faculty member's field.
 
-## Rooms & Laboratories page
+## Subjects page
 
-This page lists lecture rooms and laboratories with their type, capacity and availability, including maintenance periods when a room cannot be used.
+The Subjects page is the subject catalog: subject codes, units, lecture and laboratory hours, and the department each subject belongs to (College of Engineering, College of Education or College of Arts and Sciences). It can be filtered by department, program and year level. A subject with laboratory hours can name the laboratory facility it needs (for example Physics Lab); its laboratory is then scheduled only in a facility of that type. "Any laboratory" lets it use any laboratory.
+
+## Sections page
+
+The Sections page has two tabs: Student Sections (section codes and their student counts only; ORDIQ keeps no individual student records) and Course Offerings (which subject is offered to which section this term). Programs and academic terms are managed below them.
+
+## Facilities page
+
+The Facilities page (formerly Rooms & Laboratories) lists the college's rooms by facility type, with capacity and status. The facility types are Lecture Room, Computer Lab, Physics Lab, Civil Laboratory Room, Electrical Laboratory Room, Mechanical Laboratory Room, Refrigeration Mechanical Laboratory Room, IE Laboratory Room, Microprocessor/Computer Laboratory Room, Electronics Laboratory Room and Workshop Lab. A Lecture Room holds lectures and every other type is a laboratory. Rooms whose type has not been set show "Laboratory (type not set)" and can be set with Edit.
 
 ## Importing data
 
@@ -73,11 +81,15 @@ The Schedules page is the schedule workspace.
 
 This page has five tabs:
 
-- **Required Rules (hard constraints):** the fixed scheduling rules (hard constraints) that every schedule must meet. Hard constraints cannot be edited directly; the "Adjust In" column links to the page where each rule's inputs are changed (for example room capacity on Rooms & Laboratories, or faculty availability on Faculty).
+- **Required Rules (hard constraints):** the fixed scheduling rules (hard constraints) that every schedule must meet. Hard constraints cannot be edited directly; the "Adjust In" column links to the page where each rule's inputs are changed (for example room capacity on Facilities, or faculty availability on Faculty).
 - **Priority Weights:** how much each scheduling priority (soft preference) counts when generating the optimal schedule.
 - **Dean Directives:** extra rules for the next generation run, such as keeping a faculty member off a day, a time window for a section, avoiding or requiring a room, pinning a meeting, assigning a faculty member, or changing a weight. Each directive is required or preferred.
 - **Locked Fixed Blocks:** time blocks that are already taken, such as classes run by other departments (General Education, PATHFIT, NSTP) or college events.
 - **Data Readiness:** the data quality and readiness check (completeness, accuracy, consistency, currentness). Critical gaps block schedule generation until they are fixed.
+
+## College-wide rules (Dean Directives)
+
+College-wide rules are Dean Directives too: a no-class period (for example no class crosses 12:00-13:00), a year level's class hours (for example first-year classes only from 07:30 to 17:30), an overflow day (for example Friday used only when Monday to Thursday are full, and Saturday only as the final overflow), and Mon-Wed / Tue-Thu pairs (a class that meets twice a week meets Monday and Wednesday or Tuesday and Thursday). Generic faculty labels such as TBA, PE FACULTY, NSTP FACULTY and CA FACULTY are never treated as one person, so their classes may overlap. The AI assistant adds these rules from a message, for example "Add a rule: no class crosses 12:00-13:00"; when a detail such as the year level is missing, it asks.
 
 ## Reports page
 
@@ -94,7 +106,7 @@ The AI Assistant page has four tabs:
 
 ## Chat panel
 
-The chat panel answers questions about the selected term in English, Filipino or Taglish, using the live schedule data. The menu (three dots) starts a new conversation or opens a recent one. The assistant can check conflicts, summarize loads and room use, explain unscheduled classes, find alternative slots, recommend faculty, add directives, generate a new optimal schedule and propose a change. It cannot apply a proposal, accept a schedule, delete records, edit master data or create accounts; those stay with the Dean in the workspace. Faculty names are replaced with codes before anything is sent to the AI provider and restored in the reply. When the AI provider cannot be reached, ORDIQ's built-in assistant answers instead and says so; the "Ask the AI again" button under that answer replaces it with a fresh answer from the AI once the provider is back. Pointing at one of the Dean's messages shows one action. On the latest message, the pencil edits it in place: the edited text is sent at once and answered in its place (sending it unchanged asks again). On earlier messages, the revert arrow takes the chat back to before that message without sending anything: the message and everything after it leave the chat, and its text returns to the message box to change or send again. Directives, schedules and proposals already created stay where they are.
+The chat panel answers questions about the selected term in English, Filipino or Taglish, using the live schedule data. The menu (three dots) starts a new conversation or opens a recent one. The assistant can check conflicts, summarize loads and room use, explain unscheduled classes, find alternative slots, recommend faculty, add Dean Directives from a message (one rule per line works well; it asks when a detail such as the year level is missing), generate a new optimal schedule and propose a change. It cannot apply a proposal, accept a schedule, delete records, edit master data or create accounts; those stay with the Dean in the workspace. Faculty names are replaced with codes before anything is sent to the AI provider and restored in the reply. When the AI provider cannot be reached, ORDIQ's built-in assistant answers instead and says so; the "Ask the AI again" button under that answer replaces it with a fresh answer from the AI once the provider is back. Pointing at one of the Dean's messages shows one action. On the latest message, the pencil edits it in place: the edited text is sent at once and answered in its place (sending it unchanged asks again). On earlier messages, the revert arrow takes the chat back to before that message without sending anything: the message and everything after it leave the chat, and its text returns to the message box to change or send again. Directives, schedules and proposals already created stay where they are.
 
 ## Notifications
 

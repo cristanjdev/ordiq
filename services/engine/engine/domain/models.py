@@ -170,6 +170,11 @@ class DirectiveType(StrEnum):
     PIN_MEETING = "PIN_MEETING"
     ASSIGN_FACULTY = "ASSIGN_FACULTY"
     SET_WEIGHT = "SET_WEIGHT"
+    # College-wide rules (client revision, November 2026)
+    NO_CLASS_PERIOD = "NO_CLASS_PERIOD"
+    YEAR_LEVEL_TIME_WINDOW = "YEAR_LEVEL_TIME_WINDOW"
+    OVERFLOW_DAY = "OVERFLOW_DAY"
+    DAY_PAIRS = "DAY_PAIRS"
 
 
 class UnscheduledReasonCode(StrEnum):
@@ -245,6 +250,9 @@ class FacultyModel(BaseModel):
     program_code: str | None = None
     employment_type: EmploymentType = EmploymentType.FULL_TIME_PERMANENT
     specialization: str = ""
+    # A generic label such as TBA or PE FACULTY stands for whoever the other
+    # department sends, not one person: no overlap or load limits apply.
+    generic: bool = False
     max_load_units: float = 21.0
     max_load_hours: float = 24.0
     status: str = "ACTIVE"
@@ -279,6 +287,8 @@ class RoomModel(BaseModel):
     code: str
     name: str = ""
     type: RoomType = RoomType.LECTURE
+    # One of the college's facility types (e.g. PHYSICS_LAB); None when not set.
+    facility_type: str | None = None
     capacity: int
     status: str = "ACTIVE"
 
@@ -294,6 +304,8 @@ class OfferingModel(BaseModel):
     minutes_per_meeting: int = 90
     meeting_pattern: str = "ANY"  # "MWF", "TTH", "SINGLE", "ANY"
     required_room_type: RoomType = RoomType.LECTURE
+    # A laboratory that needs one facility type (e.g. PHYSICS_LAB); None = any.
+    required_facility_type: str | None = None
     preassigned_faculty_code: str | None = None
     combined_class_group: str | None = None
     units_override: float | None = None
@@ -347,6 +359,7 @@ class DirectiveModel(BaseModel):
     section_code: str | None = None
     room_code: str | None = None
     offering_code: str | None = None
+    year_level: int | None = None
     weekday: Weekday | None = None
     start_min: int | None = None
     end_min: int | None = None
@@ -659,3 +672,227 @@ class MLRecommendResponse(BaseModel):
     """Response from POST /v1/ml/recommend."""
 
     recommendations: list[FacultyRecommendationItem]
+
+
+# --- Shared rule definitions --------------------------------------------------
+# Read by both the solver and the validator, so neither imports the other.
+
+# Penalty per meeting placed on an overflow day, per unit of directive weight.
+# Weight 10 gives 1,000: far above any preference, far below an unscheduled
+# meeting (100,000), so the day is used only when the week is otherwise full.
+OVERFLOW_PENALTY_PER_WEIGHT = 100
+
+# DAY_PAIRS: a class that meets twice a week does so Monday-Wednesday or
+# Tuesday-Thursday.
+DAY_PAIR_PARTNERS: dict[Weekday, Weekday] = {
+    Weekday.MONDAY: Weekday.WEDNESDAY,
+    Weekday.TUESDAY: Weekday.THURSDAY,
+}
+
+
+def room_fits_offering(room: RoomModel, off: OfferingModel) -> bool:
+    """HC-05: lecture or laboratory as required, and the facility type when one is set."""
+    if room.type != off.required_room_type:
+        return False
+    return off.required_facility_type is None or room.facility_type == off.required_facility_type
+
+
+def _hard(d: DirectiveModel) -> bool:
+    return d.approved and d.hardness == ConstraintHardness.HARD
+
+
+def section_time_blocked(
+    directives: list[DirectiveModel],
+    year_level: int | None,
+    day: Weekday,
+    start_min: int,
+    end_min: int,
+) -> DirectiveModel | None:
+    """The college-wide directive (no-class period or year-level hours) a meeting breaks."""
+    for d in directives:
+        if not _hard(d) or d.start_min is None or d.end_min is None:
+            continue
+        if d.weekday is not None and d.weekday != day:
+            continue
+        if d.type == DirectiveType.NO_CLASS_PERIOD:
+            if start_min < d.end_min and d.start_min < end_min:
+                return d
+        elif (
+            d.type == DirectiveType.YEAR_LEVEL_TIME_WINDOW
+            and d.year_level is not None
+            and year_level == d.year_level
+            and (start_min < d.start_min or end_min > d.end_min)
+        ):
+            return d
+    return None
+
+
+def overflow_penalty(directives: list[DirectiveModel], day: Weekday) -> int:
+    """Penalty for one meeting on `day` when an approved OVERFLOW_DAY names it."""
+    return sum(
+        round(max(d.weight, 1.0) * OVERFLOW_PENALTY_PER_WEIGHT)
+        for d in directives
+        if d.approved and d.type == DirectiveType.OVERFLOW_DAY and d.weekday == day
+    )
+
+
+def day_pairs_apply(directives: list[DirectiveModel], off: OfferingModel) -> bool:
+    """Whether a twice-a-week offering must meet Monday-Wednesday or Tuesday-Thursday."""
+    if off.meetings_per_week != 2 or off.meeting_pattern not in ("ANY", "TTH"):
+        return False
+    return any(
+        _hard(d)
+        and d.type == DirectiveType.DAY_PAIRS
+        and (d.offering_code is None or d.offering_code == off.code)
+        for d in directives
+    )
+
+
+# Preferred (SOFT, approved) Dean directives. A required directive removes
+# choices; a preferred one only costs this much per meeting that breaks it, per
+# unit of its weight, so the schedule follows it unless that would leave a
+# class unscheduled (100,000) or break a required rule. Weight 10 gives 1,000,
+# above any single faculty or spread preference.
+PREFERRED_PENALTY_PER_WEIGHT = 100
+
+
+def _preferred(d: DirectiveModel) -> bool:
+    return d.approved and d.hardness == ConstraintHardness.SOFT
+
+
+def preferred_cost(d: DirectiveModel) -> int:
+    """Objective cost of breaking one preferred directive once."""
+    return round(max(d.weight, 1.0) * PREFERRED_PENALTY_PER_WEIGHT)
+
+
+def _outside(d: DirectiveModel, start_min: int, end_min: int) -> bool:
+    return (
+        d.start_min is not None
+        and d.end_min is not None
+        and (start_min < d.start_min or end_min > d.end_min)
+    )
+
+
+def preferred_time_breaches(
+    directives: list[DirectiveModel],
+    section_code: str,
+    year_level: int | None,
+    day: Weekday,
+    start_min: int,
+    end_min: int,
+) -> list[DirectiveModel]:
+    """Preferred no-class periods and section or year-level hours a meeting time breaks."""
+    found: list[DirectiveModel] = []
+    for d in directives:
+        if not _preferred(d) or (d.weekday is not None and d.weekday != day):
+            continue
+        if d.type == DirectiveType.NO_CLASS_PERIOD:
+            if (
+                d.start_min is not None
+                and d.end_min is not None
+                and start_min < d.end_min
+                and d.start_min < end_min
+            ):
+                found.append(d)
+        elif d.type == DirectiveType.YEAR_LEVEL_TIME_WINDOW:
+            if (
+                d.year_level is not None
+                and d.year_level == year_level
+                and _outside(d, start_min, end_min)
+            ):
+                found.append(d)
+        elif (
+            d.type == DirectiveType.SECTION_TIME_WINDOW
+            and d.section_code == section_code
+            and _outside(d, start_min, end_min)
+        ):
+            found.append(d)
+    return found
+
+
+def preferred_room_breaches(
+    directives: list[DirectiveModel], offering_code: str, room_code: str
+) -> list[DirectiveModel]:
+    """Preferred room directives (not tied to a faculty member) a room choice breaks."""
+    return [
+        d
+        for d in directives
+        if _preferred(d)
+        and (
+            (
+                d.type == DirectiveType.AVOID_ROOM
+                and d.faculty_code is None
+                and d.room_code == room_code
+                and (d.offering_code is None or d.offering_code == offering_code)
+            )
+            or (
+                d.type == DirectiveType.REQUIRE_ROOM
+                and d.offering_code == offering_code
+                and d.room_code is not None
+                and d.room_code != room_code
+            )
+        )
+    ]
+
+
+def preferred_faculty_breaches(
+    directives: list[DirectiveModel], offering_code: str, faculty_code: str
+) -> list[DirectiveModel]:
+    """Preferred faculty assignments a faculty choice breaks."""
+    return [
+        d
+        for d in directives
+        if _preferred(d)
+        and d.type == DirectiveType.ASSIGN_FACULTY
+        and d.offering_code == offering_code
+        and d.faculty_code is not None
+        and d.faculty_code != faculty_code
+    ]
+
+
+def preferred_faculty_time_breaches(
+    directives: list[DirectiveModel], faculty_code: str, day: Weekday, start_min: int, end_min: int
+) -> list[DirectiveModel]:
+    """Preferred faculty days off and teaching hours a (faculty, time) pair breaks."""
+    found: list[DirectiveModel] = []
+    for d in directives:
+        if not _preferred(d) or d.faculty_code != faculty_code:
+            continue
+        if (d.type == DirectiveType.FACULTY_NOT_ON_DAY and d.weekday == day) or (
+            d.type == DirectiveType.FACULTY_TIME_WINDOW
+            and (d.weekday is None or d.weekday == day)
+            and _outside(d, start_min, end_min)
+        ):
+            found.append(d)
+    return found
+
+
+def preferred_faculty_room_avoids(
+    directives: list[DirectiveModel], offering_code: str
+) -> list[DirectiveModel]:
+    """Preferred AVOID_ROOM directives tied to a faculty member, for one offering."""
+    return [
+        d
+        for d in directives
+        if _preferred(d)
+        and d.type == DirectiveType.AVOID_ROOM
+        and d.faculty_code is not None
+        and d.room_code is not None
+        and (d.offering_code is None or d.offering_code == offering_code)
+    ]
+
+
+def preferred_day_pairs(
+    directives: list[DirectiveModel], off: OfferingModel
+) -> DirectiveModel | None:
+    """The preferred DAY_PAIRS directive covering a twice-a-week offering, if any."""
+    if off.meetings_per_week != 2 or off.meeting_pattern not in ("ANY", "TTH"):
+        return None
+    matches = [
+        d
+        for d in directives
+        if _preferred(d)
+        and d.type == DirectiveType.DAY_PAIRS
+        and (d.offering_code is None or d.offering_code == off.code)
+    ]
+    return max(matches, key=lambda d: d.weight) if matches else None

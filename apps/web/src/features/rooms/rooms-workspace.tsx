@@ -1,5 +1,6 @@
 "use client";
 
+import { FACILITY_TYPE_LABELS, FACILITY_TYPES, type FacilityType } from "@ordiq/contracts";
 import { downloadExcelExport } from "@/lib/excel-export";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,17 +30,24 @@ import {
 } from "@/components/ui/table-skeleton";
 import { TablePagination, usePagination } from "@/components/ui/table-pagination";
 import { ApiRequestError, saveRecord } from "@/features/data/record-api";
-import { roomTypeLabel, titleCase } from "@/lib/display-labels";
+import { titleCase } from "@/lib/display-labels";
 import { roomFields } from "@/features/data/record-fields";
 import { useRecordEditor } from "@/features/data/use-record-editor";
 import { ImportWorkbookDialog } from "@/features/data/import-workbook-dialog";
 import { useShell } from "@/features/shell/providers";
+
+/** The facility type's label, or what is known when it has not been set. */
+function facilityLabel(room: Pick<RoomItem, "type" | "facilityType">): string {
+  if (room.facilityType) return FACILITY_TYPE_LABELS[room.facilityType];
+  return room.type === "LAB" ? "Laboratory (type not set)" : "Lecture Room";
+}
 
 export interface RoomItem {
   id: string;
   code: string;
   name: string;
   type: "LECTURE" | "LAB";
+  facilityType: FacilityType | null;
   capacity: number;
   equipment: string[];
   restrictions: string;
@@ -192,14 +200,14 @@ export function RoomsWorkspace() {
   const handleExportExcel = () => downloadExcelExport({
     fileName: `mseuf-rooms-${selectedTerm.id}.xlsx`,
     sheetName: "Rooms",
-    headers: ["Code", "Name", "Type", "Capacity", "Equipment", "Restrictions", "Status"],
-    rows: rooms.map((r) => [r.code, r.name, roomTypeLabel(r.type), r.capacity,
+    headers: ["Code", "Name", "Facility Type", "Capacity", "Equipment", "Restrictions", "Status"],
+    rows: rooms.map((r) => [r.code, r.name, facilityLabel(r), r.capacity,
       r.equipment.join("; "), r.restrictions, titleCase(r.status)]),
   });
 
   // Filtered Rooms
   const filteredRooms = rooms.filter((room) => {
-    if (selectedType !== "ALL" && room.type !== selectedType) return false;
+    if (selectedType !== "ALL" && (room.facilityType ?? "NOT_SET") !== selectedType) return false;
     if (selectedStatus !== "ALL" && room.status !== selectedStatus) return false;
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
@@ -225,10 +233,10 @@ export function RoomsWorkspace() {
       {/* Page Header */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[var(--ordiq-ink)]">
-          Rooms & Engineering Laboratories
+          Facilities
         </h1>
         <p className="mt-0.5 text-xs text-[var(--ordiq-muted)]">
-          Inventory and seating capacity management for MSEUF College of Engineering lecture halls, specialized laboratories, and workstation facilities.
+          Lecture rooms and laboratories of the MSEUF College of Engineering, by facility type and seating capacity.
         </p>
       </div>
 
@@ -318,7 +326,7 @@ export function RoomsWorkspace() {
               variant="outline"
               size="sm"
               onClick={() =>
-                editor.openCreate({ type: "LECTURE", capacity: 40, status: "ACTIVE", equipment: [], restrictions: "" })
+                editor.openCreate({ facilityType: "LECTURE_ROOM", capacity: 40, status: "ACTIVE", equipment: [], restrictions: "" })
               }
               className="border-[var(--ordiq-border)] text-xs font-semibold hover:border-[var(--ordiq-maroon)] hover:text-[var(--ordiq-maroon)]"
             >
@@ -362,11 +370,22 @@ export function RoomsWorkspace() {
               value={selectedType}
               onChange={(e) => setSelectedType(e.target.value)}
               className="h-8 rounded-md border border-[var(--ordiq-border)] bg-[var(--ordiq-surface)] px-2.5 text-xs text-[var(--ordiq-ink)] focus:outline-none focus:ring-1 focus:ring-[var(--ordiq-maroon)]"
-              aria-label="Filter by Space Type"
+              aria-label="Filter by facility type"
             >
-              <option value="ALL">All Spaces ({totalRooms})</option>
-              <option value="LECTURE">Lecture Rooms ({lectureRooms.length})</option>
-              <option value="LAB">Laboratories ({labRooms.length})</option>
+              <option value="ALL">All facility types ({totalRooms})</option>
+              {FACILITY_TYPES.map((t) => {
+                const count = rooms.filter((r) => r.facilityType === t).length;
+                return count > 0 ? (
+                  <option key={t} value={t}>
+                    {FACILITY_TYPE_LABELS[t]} ({count})
+                  </option>
+                ) : null;
+              })}
+              {rooms.some((r) => !r.facilityType) && (
+                <option value="NOT_SET">
+                  Type not set ({rooms.filter((r) => !r.facilityType).length})
+                </option>
+              )}
             </select>
 
             {/* Status Filter */}
@@ -444,7 +463,7 @@ export function RoomsWorkspace() {
                         <Badge
                           variant={room.type === "LAB" ? "warning" : "neutral"}
                         >
-                          {room.type === "LAB" ? "Laboratory" : "Lecture Hall"}
+                          {facilityLabel(room)}
                         </Badge>
                       </td>
                       <td className="px-4 py-2.5 text-center whitespace-nowrap">

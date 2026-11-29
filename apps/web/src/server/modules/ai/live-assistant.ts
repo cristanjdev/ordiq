@@ -56,7 +56,15 @@ const TOOL_DESCRIPTIONS: Record<AiToolName, string> = {
     "Conflict-free alternative slots for one meeting of an offering, with the quality change each would cause.",
   get_recommendations: "Best-fit faculty for a subject from the ML recommender, with scores and factors.",
   add_directive:
-    "Add a scheduling directive (a rule for the next generation run). It does not change any existing schedule.",
+    "Add a scheduling rule for the next generation run; it does not change an existing schedule. Types: " +
+    "FACULTY_NOT_ON_DAY (facultyCode, weekday); FACULTY_TIME_WINDOW / SECTION_TIME_WINDOW (facultyCode or sectionCode, startMin, endMin); " +
+    "AVOID_ROOM / REQUIRE_ROOM (roomCode, offeringCode); ASSIGN_FACULTY (offeringCode, facultyCode); " +
+    "NO_CLASS_PERIOD (startMin, endMin, optional weekday: no class may cross it, e.g. 12:00-13:00 = 720-780); " +
+    "YEAR_LEVEL_TIME_WINDOW (yearLevel, startMin, endMin: that year level's classes stay inside these hours); " +
+    "OVERFLOW_DAY (weekday, weight: the day is used only when the other days are full; weight 10 for an overflow day, 20 for a final overflow day); " +
+    "DAY_PAIRS (no fields: classes that meet twice a week meet Monday-Wednesday or Tuesday-Thursday). " +
+    "Times are minutes after midnight. Use hardness HARD for required rules. Call it once per rule; " +
+    "when a rule is missing a detail (for example which year level), ask the Dean instead of guessing.",
   generate_schedule:
     "Generate the term's optimal schedule (one solver run, up to about a minute). It stays a draft until the Dean accepts it on the Schedules page.",
   propose_change:

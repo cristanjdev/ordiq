@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   BookOpen,
+  GraduationCap,
   Building2,
   CalendarDays,
   ChevronDown,
@@ -75,16 +76,9 @@ interface NavItem {
 export const SIDEBAR_NAV_ITEMS: readonly NavItem[] = [
   { label: "Dashboard", href: "/", icon: Home },
   { label: "Faculty", href: "/faculty", icon: User },
-  {
-    label: "Courses & Sections",
-    href: "/courses-sections",
-    icon: BookOpen,
-  },
-  {
-    label: "Rooms & Laboratories",
-    href: "/rooms",
-    icon: Building2,
-  },
+  { label: "Subjects", href: "/subjects", icon: BookOpen },
+  { label: "Sections", href: "/sections", icon: GraduationCap },
+  { label: "Facilities", href: "/facilities", icon: Building2 },
   { label: "Schedules", href: "/schedules", icon: CalendarDays },
   { label: "Rules & Preferences", href: "/rules", icon: Settings },
   { label: "Reports", href: "/reports", icon: FileBarChart2 },

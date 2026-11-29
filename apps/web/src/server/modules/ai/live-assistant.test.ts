@@ -216,33 +216,28 @@ describe("live assistant turn (mock provider)", () => {
     expect(logged).toMatchObject({ provider: "openai", model: "mock-model", tokensIn: 200, tokensOut: 40 });
   });
 
-  it("falls back to the built-in assistant when the provider cannot be reached", async () => {
+  it("takes the message back instead of answering with the built-in assistant when the AI cannot be reached", async () => {
     vi.stubEnv("LLM_LIVE_TESTS", "1");
     vi.stubEnv("LLM_PROVIDER", "ollama");
     vi.stubEnv("LLM_MODEL", "unreachable");
     vi.stubEnv("LLM_BASE_URL", "http://127.0.0.1:9/v1");
+    const before = getMasterDataState().conversations.size;
     try {
-      const turn = await runAiAssistantTurn({ termCode: TERM, prompt: "Is the data ready for generation?" });
-      expect(turn.mode).toBe("offline-fallback");
-      expect(turn.invokedTool).toBe("get_data_readiness");
-      expect(turn.assistantMessage.content).toContain("built-in assistant");
+      await expect(
+        runAiAssistantTurn({ termCode: TERM, prompt: "Is the data ready for generation?" }),
+      ).rejects.toMatchObject({ code: "AI_UNAVAILABLE", statusCode: 503 });
+      // No half conversation is left behind for the Dean to clean up.
+      expect(getMasterDataState().conversations.size).toBe(before);
     } finally {
       vi.unstubAllEnvs();
     }
-  }, 30_000);
+  }, 60_000);
 
   it("asks a fallback reply again, replacing it and its question with a fresh answer", async () => {
-    vi.stubEnv("LLM_LIVE_TESTS", "1");
-    vi.stubEnv("LLM_PROVIDER", "ollama");
-    vi.stubEnv("LLM_MODEL", "unreachable");
-    vi.stubEnv("LLM_BASE_URL", "http://127.0.0.1:9/v1");
+    // A fallback reply saved before the chat waited for the AI instead.
     const prompt = "Is the data ready for generation?";
-    let first;
-    try {
-      first = await runAiAssistantTurn({ termCode: TERM, prompt });
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    const first = await runAiAssistantTurn({ termCode: TERM, prompt });
+    first.assistantMessage.content += PROVIDER_FALLBACK_NOTE;
     expect(canAskAgain(first.assistantMessage)).toBe(true);
 
     // The provider is back (here: the built-in assistant answers without the note).

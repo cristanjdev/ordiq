@@ -614,8 +614,8 @@ function DataTabsCard(props: {
         const unplaced = new Set(unscheduled.map((u) => u.offeringCode));
         return {
           headers: ["Subject", "Title", "Section", "Component", "Meetings", "Room type", "Placed"],
-          href: "/courses-sections",
-          linkLabel: "Manage courses & sections",
+          href: "/sections",
+          linkLabel: "Manage sections & offerings",
           empty: "No offerings for this term yet.",
           rows: offerings.map((o) => {
             const subject = subjectByCode.get(o.subjectCode);
@@ -665,7 +665,7 @@ function DataTabsCard(props: {
         const util = new Map((analytics?.roomUtilizations ?? []).map((r) => [r.roomCode, r]));
         return {
           headers: ["Code", "Name", "Type", "Capacity", "Meetings", "Utilization", "Status"],
-          href: "/rooms",
+          href: "/facilities",
           linkLabel: "Manage rooms & labs",
           empty: "No rooms yet.",
           rows: rooms.map((r) => {
@@ -782,7 +782,7 @@ function DataTabsCard(props: {
 
   const tabs = [
     { id: "faculty", label: "Faculty Data", icon: Users, count: faculty.length },
-    { id: "courses", label: "Courses & Sections", icon: BookOpen, count: offerings.length },
+    { id: "courses", label: "Course Offerings", icon: BookOpen, count: offerings.length },
     { id: "rooms", label: "Rooms & Labs", icon: Building2, count: rooms.length },
     { id: "schedule", label: "Schedule", icon: CalendarDays, count: meetings.length },
   ] as const;

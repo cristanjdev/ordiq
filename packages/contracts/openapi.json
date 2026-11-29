@@ -302,6 +302,17 @@
             "default": 10.0,
             "title": "Weight",
             "type": "number"
+          },
+          "year_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year Level"
           }
         },
         "required": [
@@ -320,7 +331,11 @@
           "REQUIRE_ROOM",
           "PIN_MEETING",
           "ASSIGN_FACULTY",
-          "SET_WEIGHT"
+          "SET_WEIGHT",
+          "NO_CLASS_PERIOD",
+          "YEAR_LEVEL_TIME_WINDOW",
+          "OVERFLOW_DAY",
+          "DAY_PAIRS"
         ],
         "title": "DirectiveType",
         "type": "string"
@@ -453,6 +468,11 @@
           "employment_type": {
             "$ref": "#/components/schemas/EmploymentType",
             "default": "FULL_TIME_PERMANENT"
+          },
+          "generic": {
+            "default": false,
+            "title": "Generic",
+            "type": "boolean"
           },
           "max_load_hours": {
             "default": 24.0,
@@ -1002,6 +1022,17 @@
             ],
             "title": "Preassigned Faculty Code"
           },
+          "required_facility_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Facility Type"
+          },
           "required_room_type": {
             "$ref": "#/components/schemas/RoomType",
             "default": "LECTURE"
@@ -1224,6 +1255,17 @@
           "code": {
             "title": "Code",
             "type": "string"
+          },
+          "facility_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Facility Type"
           },
           "name": {
             "default": "",
@@ -2562,7 +2604,7 @@
     },
     "/v1/validate": {
       "post": {
-        "description": "Validate all 15 hard constraints and score 16 soft constraints.",
+        "description": "Validate all 16 hard constraints and score 16 soft constraints.",
         "operationId": "validateSchedule",
         "parameters": [
           {

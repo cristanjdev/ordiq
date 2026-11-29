@@ -1,4 +1,5 @@
 import type { LanguageModelMiddleware } from "ai";
+import { withPlainLabels } from "./plain-language";
 import {
   type FacultyRecord,
   getMasterDataState,
@@ -479,6 +480,8 @@ const ALLOWED_TOOL_RESULT_KEYS = new Set<string>([
   "runId",
   "candidateScheduleIds",
   "directiveId",
+  "added",
+  "yearLevel",
   "type",
   "hardness",
   "weight",
@@ -491,6 +494,13 @@ const ALLOWED_TOOL_RESULT_KEYS = new Set<string>([
   "totalMeetings",
   "beforeEntry",
   "afterEntry",
+  // Plain labels added beside the codes (plain-language.ts).
+  "subjectName",
+  "meetingNumber",
+  "reason",
+  "time",
+  "ruleName",
+  "ruleKind",
 ]);
 
 const FORBIDDEN_TOOL_RESULT_KEYS = new Set<string>([
@@ -552,7 +562,8 @@ export function serializeToolResultForLlm(
     return undefined;
   }
 
-  return sanitizeNode(value);
+  // Readable fields beside the codes, so the AI answers in plain words.
+  return sanitizeNode(withPlainLabels(value));
 }
 
 /**

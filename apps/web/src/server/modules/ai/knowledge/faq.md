@@ -130,7 +130,19 @@ A waived exception lets a waivable hard rule (HC-04 to HC-15) be broken on purpo
 
 Also asked: ano ang directive, add a rule for the next run, section classes only in the morning, keep a section or faculty to certain hours.
 
-A directive is an extra rule the Dean adds for the next generation run. The types are: keep a faculty member off a day, a time window for a faculty member or a section, avoid a room, require a room, pin a meeting, assign a faculty member, and change a preference weight. Each is hard (must hold) or soft (preferred). Directives are on Rules & Preferences › Dean Directives, and the assistant can add one from a chat request. They do not change existing schedules until the schedule is generated again.
+A directive is an extra rule the Dean adds for the next generation run. The types are: keep a faculty member off a day, a time window for a faculty member or a section, avoid a room, require a room, pin a meeting, assign a faculty member, change a preference weight, and four college-wide rules: a no-class period (such as a 12:00-13:00 lunch break), a year level's class hours, an overflow day, and Mon-Wed / Tue-Thu pairs. Each is required (hard: it always holds once approved, and a class that cannot fit it stays unscheduled) or preferred (soft: the schedule follows it whenever possible, weighed by its weight, and it gives way only so that every class can be placed; a breach is listed with the schedule's unmet preferences). Directives are on Rules & Preferences › Dean Directives, and the assistant can add them from a chat request. They do not change existing schedules until the schedule is generated again.
+
+## Are the college's general scheduling rules built in, or added as directives?
+
+Also asked: are these rules already indicated, lunch break 12:00-13:00, Friday overflow, Saturday final overflow, Mon-Wed Tue-Thu, 3-hour blocks, year level hours, TBA, PE FACULTY, general rules not subjective, where do I put college-wide rules.
+
+Only some are built in; the rest are added once as college-wide Dean Directives, and the assistant can add them from a message.
+
+- Built in (Required Rules): no double booking of a section, a faculty member or a room (HC-01 to HC-03); generic faculty labels such as TBA, PE FACULTY, NSTP FACULTY and CA FACULTY are never treated as one person; first- and second-year classes end by 6:00 PM (HC-16); each offering keeps its own meeting length and days (HC-13).
+- Added as Dean Directives (college-wide, not tied to a section or faculty member): no class crosses 12:00-13:00 (No-class period); Friday used only as overflow and Saturday only as the final overflow (Overflow day, Saturday with the higher weight); classes that meet twice a week meet Mon-Wed or Tue-Thu (Mon-Wed / Tue-Thu pairs); each year level's class hours such as 07:30-17:30 (Year-level class hours, one per year level).
+- Set per offering on the Sections page, Course Offerings tab: a laboratory in one straight 3-hour block (1 meeting of 180 minutes) or in two straight 3-hour meetings (2 meetings of 180 minutes).
+
+There is no separate "Scheduling Constraints" tab, and Priority Weights cannot express these rules. Until a no-class period is added, ORDIQ does not keep 12:00-13:00 free.
 
 ## What are locked fixed blocks?
 
@@ -166,7 +178,7 @@ Open Faculty, select the faculty member and use Qualifications to add subjects. 
 
 Also asked: kapasidad ng kwarto, room size, lecture or laboratory.
 
-Open Rooms & Laboratories and edit the room. Capacity is checked by HC-04 and the room type (lecture or laboratory) by HC-05.
+Open Facilities and edit the room. Capacity is checked by HC-04 and the room type (lecture or laboratory) by HC-05.
 
 ## Does ORDIQ keep student records?
 
@@ -248,7 +260,7 @@ Alongside these, a machine learning model (logistic regression) recommends best-
 Also asked: instruct me how to use this system step by step, how to use the system, paano gamitin ang ORDIQ, paano gamitin ang system, step by step guide, user guide, tutorial, getting started, saan magsisimula.
 
 1. Choose the semester in the term selector at the top. To start a new semester, choose "+ Add new semester…" at the end of that list.
-2. Enter or update the term's data on Faculty (availability, qualifications, preferences), Courses & Sections (subjects, student sections, course offerings) and Rooms & Laboratories. Each page can also import the official Excel workbook; the import is checked before anything is saved.
+2. Enter or update the term's data on Faculty (availability, qualifications, preferences), Subjects and Sections (subjects, student sections, course offerings) and Facilities. Each page can also import the official Excel workbook; the import is checked before anything is saved.
 3. Open Rules & Preferences. On the Data Readiness tab, fix any critical gaps. Then review the Priority Weights, Dean Directives and Locked Fixed Blocks.
 4. Open Schedules and press Generate Optimal Schedule. ORDIQ builds one optimal schedule for the term and opens its Evaluation.
 5. Work through the Evaluation. Fix unresolved conflicts and unscheduled classes by moving meetings in the Spreadsheet Grid or Weekly Timetable, or record a waived exception with a written reason where the rule allows it. Look over the possible conflicts of interest. The Year Level and Section filters show the schedule of one year level or one section at a time.
@@ -291,13 +303,13 @@ A section cannot have two classes at the same time. Never waivable. Fix it on th
 
 Also asked: masyadong maliit ang kwarto, capacity.
 
-The room must seat the section's student count. Waivable with a reason. Adjust room capacity on Rooms & Laboratories or section counts on Courses & Sections.
+The room must seat the section's student count. Waivable with a reason. Adjust room capacity on Facilities or section counts on Sections.
 
 ## HC-05: Room type matches the requirement
 
 Also asked: laboratory sa lecture room, room type.
 
-Laboratory meetings need a laboratory and lecture meetings a lecture room. Waivable with a reason. Room types are set on Rooms & Laboratories.
+Laboratory meetings need a laboratory and lecture meetings a lecture room. Waivable with a reason. Room types are set on Facilities.
 
 ## HC-06: Faculty are scheduled only when available
 
@@ -315,7 +327,7 @@ A faculty member's units may not exceed the maximum for their employment type. W
 
 Also asked: kulang ang oras, missing meetings.
 
-Every offering gets all its required meetings and contact hours. Waivable with a reason. Offerings are on Courses & Sections.
+Every offering gets all its required meetings and contact hours. Waivable with a reason. Offerings are on the Sections page, Course Offerings tab.
 
 ## HC-09: Faculty specialization matches the subject
 
@@ -327,13 +339,13 @@ Faculty teach only subjects they are qualified for. Waivable with a reason. Qual
 
 Also asked: room not available.
 
-Classes may use a room only during its available times. Waivable with a reason. Room availability is on Rooms & Laboratories.
+Classes may use a room only during its available times. Waivable with a reason. Room availability is on Facilities.
 
 ## HC-11: Classes stay inside allowed periods and avoid official breaks
 
-Also asked: lunch break, sobrang aga o gabi.
+Also asked: sobrang aga o gabi, operating hours.
 
-Classes must fall within the term's allowed hours and avoid official breaks. Waivable with a reason. Term hours are on Courses & Sections.
+Classes must fall within the term's allowed days and hours (07:30 to 20:30 by default). Waivable with a reason. Term hours are on the Sections page, under Programs & Academic Terms. ORDIQ sets no lunch break by default; a break such as 12:00-13:00 is added as a No-class period on Rules & Preferences › Dean Directives.
 
 ## HC-12: Required Dean directives are respected
 
@@ -345,13 +357,13 @@ Directives marked hard must hold in every generated schedule. Waivable with a re
 
 Also asked: meeting pattern, duration.
 
-Each meeting keeps its required length and day pattern. Waivable with a reason. Patterns come from the offering on Courses & Sections.
+Each meeting keeps its required length and day pattern. Waivable with a reason. Patterns come from the offering on the Sections page.
 
 ## HC-14: Calendar and maintenance restrictions are respected
 
 Also asked: maintenance, holiday.
 
-Rooms under maintenance and restricted calendar periods are not used. Waivable with a reason. Maintenance periods are on Rooms & Laboratories.
+Rooms under maintenance and restricted calendar periods are not used. Waivable with a reason. Maintenance periods are on Facilities.
 
 ## HC-15: Sections stay clear of their fixed blocks
 

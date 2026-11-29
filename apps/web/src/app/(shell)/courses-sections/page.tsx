@@ -1,14 +1,6 @@
-import type { Metadata } from "next";
-import { CurriculumWorkspace } from "@/features/curriculum/curriculum-workspace";
-import { ProgramsTermsSection } from "@/features/curriculum/programs-terms-section";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Courses & Sections" };
-
+/** Courses & Sections became two pages; old links open Subjects. */
 export default function CoursesSectionsPage() {
-  return (
-    <div className="space-y-5">
-      <CurriculumWorkspace />
-      <ProgramsTermsSection />
-    </div>
-  );
+  redirect("/subjects");
 }

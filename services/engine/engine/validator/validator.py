@@ -8,10 +8,12 @@ IMPORTANT ARCHITECTURE RULE (Section 2, Rules 2 & 3):
 from collections import defaultdict
 
 from engine.domain.models import (
+    DAY_PAIR_PARTNERS,
     EVENING_START_MIN,
     NEVER_WAIVABLE_CODES,
     WEEKDAY_ORDER,
     ConstraintHardness,
+    DirectiveModel,
     DirectiveType,
     HardConstraintCode,
     OfferingModel,
@@ -23,8 +25,17 @@ from engine.domain.models import (
     ValidationResponse,
     Violation,
     Weekday,
+    day_pairs_apply,
     is_lower_year_evening,
+    preferred_day_pairs,
     preferred_days_by_faculty,
+    preferred_faculty_breaches,
+    preferred_faculty_room_avoids,
+    preferred_faculty_time_breaches,
+    preferred_room_breaches,
+    preferred_time_breaches,
+    room_fits_offering,
+    section_time_blocked,
     time_preference_met,
 )
 from engine.domain.spread import SPREAD_PENALTY_FACTOR, daytime_peak_target
@@ -45,6 +56,10 @@ def _has_faculty(e: ScheduledMeetingEntry) -> bool:
     double-bookings and loads that do not exist. Generated schedules always name a faculty.
     """
     return e.faculty_code != ""
+
+
+def _hhmm(minute_of_day: int) -> str:
+    return f"{minute_of_day // 60:02d}:{minute_of_day % 60:02d}"
 
 
 def _has_room(e: ScheduledMeetingEntry) -> bool:
@@ -77,9 +92,10 @@ def check_hc_01_faculty_overlap(
 ) -> list[Violation]:
     """HC-01: A faculty member teaches one class at a time."""
     offering_map = {o.code: o for o in problem.offerings}
+    generic = {f.code for f in problem.faculty if f.generic}
     by_fac_day: dict[tuple[str, Weekday], list[ScheduledMeetingEntry]] = defaultdict(list)
     for e in entries:
-        if _has_faculty(e):
+        if _has_faculty(e) and e.faculty_code not in generic:
             by_fac_day[(e.faculty_code, e.weekday)].append(e)
 
     violations: list[Violation] = []
@@ -260,13 +276,15 @@ def check_hc_05_room_type(
         room = room_map.get(e.room_code)
         if not off or not room:
             continue
-        if room.type != off.required_room_type:
+        if not room_fits_offering(room, off):
+            needed = off.required_facility_type or off.required_room_type
+            has = room.facility_type or room.type
             violations.append(
                 Violation(
                     code=HardConstraintCode.HC_05,
                     message=(
-                        f"Offering {off.code} requires room type {off.required_room_type}, "
-                        f"but room {room.code} is {room.type}."
+                        f"Offering {off.code} requires a {needed} room, "
+                        f"but room {room.code} is {has}."
                     ),
                     waivable=True,
                     entry_ids=[e.id] if e.id else [],
@@ -358,7 +376,7 @@ def check_hc_07_faculty_max_load(
     violations: list[Violation] = []
     for fac_code, total_hours in hours_by_fac.items():
         fac = fac_map.get(fac_code)
-        if not fac:
+        if not fac or fac.generic:
             continue
         # Calculate assigned units across distinct offerings taught by this faculty
         total_units = 0.0
@@ -707,6 +725,67 @@ def check_hc_12_dean_directives(
                         faculty_codes=[e.faculty_code],
                     )
                 )
+
+    # College-wide: no-class periods (e.g. 12:00-13:00) and year-level hours.
+    section_map = {s.code: s for s in problem.sections}
+    for e in entries:
+        off = offering_map.get(e.offering_code)
+        sec = section_map.get(off.section_code) if off else None
+        blocked = section_time_blocked(
+            hard_directives,
+            sec.year_level if sec else None,
+            e.weekday,
+            e.start_min,
+            e.end_min,
+        )
+        if blocked is None or blocked.start_min is None or blocked.end_min is None:
+            continue
+        window = f"{_hhmm(blocked.start_min)}-{_hhmm(blocked.end_min)}"
+        if blocked.type == DirectiveType.NO_CLASS_PERIOD:
+            rule = f"keeps {window} free of classes"
+        else:
+            rule = f"keeps year {blocked.year_level} classes within {window}"
+        violations.append(
+            Violation(
+                code=HardConstraintCode.HC_12,
+                message=(
+                    f"Directive {blocked.id} {rule}; {e.offering_code} meets on {e.weekday} "
+                    f"{_hhmm(e.start_min)}-{_hhmm(e.end_min)}."
+                ),
+                waivable=True,
+                entry_ids=[e.id] if e.id else [],
+                offering_codes=[e.offering_code],
+                section_codes=[sec.code] if sec else [],
+                weekday=e.weekday,
+                start_min=e.start_min,
+                end_min=e.end_min,
+            )
+        )
+
+    # DAY_PAIRS: twice a week means Monday-Wednesday or Tuesday-Thursday.
+    by_off: dict[str, list[ScheduledMeetingEntry]] = defaultdict(list)
+    for e in entries:
+        by_off[e.offering_code].append(e)
+    for off_code, group in by_off.items():
+        off = offering_map.get(off_code)
+        if not off or len(group) != 2 or not day_pairs_apply(hard_directives, off):
+            continue
+        days = sorted((e.weekday for e in group), key=WEEKDAY_ORDER.index)
+        if DAY_PAIR_PARTNERS.get(days[0]) == days[1]:
+            continue
+        violations.append(
+            Violation(
+                code=HardConstraintCode.HC_12,
+                message=(
+                    f"{off.code} meets on {days[0]} and {days[1]}; classes that meet twice a "
+                    "week meet Monday-Wednesday or Tuesday-Thursday."
+                ),
+                waivable=True,
+                entry_ids=[e.id for e in group if e.id],
+                offering_codes=[off.code],
+                section_codes=[off.section_code],
+            )
+        )
     return violations
 
 
@@ -1063,6 +1142,154 @@ def compute_quality_report(problem: Problem, entries: list[ScheduledMeetingEntry
                     section_code=sec_code,
                 )
             )
+
+    # Overflow days (OVERFLOW_DAY): each meeting placed there is reported, so the
+    # Dean sees that the week was full. Kept modest in the score; the solver
+    # itself weighs overflow days far more heavily.
+    overflow_days = {
+        d.weekday: d
+        for d in problem.directives
+        if d.approved and d.type == DirectiveType.OVERFLOW_DAY and d.weekday is not None
+    }
+    for e in entries:
+        rule = overflow_days.get(e.weekday)
+        if rule is None:
+            continue
+        pen = w_sc05 * 0.5
+        penalties_by_code[SoftConstraintCode.SC_05] += pen
+        off = offering_map.get(e.offering_code)
+        unmet.append(
+            UnmetPreference(
+                code=SoftConstraintCode.SC_05,
+                description=(
+                    f"{e.offering_code} is on {e.weekday}, which is used only as overflow."
+                ),
+                penalty=round(pen, 2),
+                section_code=off.section_code if off else None,
+                offering_code=e.offering_code,
+            )
+        )
+
+    # Preferred Dean directives (approved, not required): each meeting that
+    # breaks one is reported, grouped under the nearest soft goal so the score
+    # and the report stay on the existing codes.
+    def preferred_unmet(
+        rule: DirectiveModel,
+        code: SoftConstraintCode,
+        message: str,
+        e: ScheduledMeetingEntry | None,
+        section_code: str | None,
+        offering_code: str,
+    ) -> None:
+        pen = max(rule.weight, 1.0) * 0.5
+        penalties_by_code[code] += pen
+        unmet.append(
+            UnmetPreference(
+                code=code,
+                description=f"Preferred directive not met: {message}",
+                penalty=round(pen, 2),
+                faculty_code=e.faculty_code if e else None,
+                section_code=section_code,
+                offering_code=offering_code,
+            )
+        )
+
+    def when(e: ScheduledMeetingEntry) -> str:
+        return f"{e.weekday} {_hhmm(e.start_min)}-{_hhmm(e.end_min)}"
+
+    for e in entries:
+        off = offering_map.get(e.offering_code)
+        if off is None:
+            continue
+        sec = section_map.get(off.section_code)
+        for rule in preferred_time_breaches(
+            problem.directives,
+            off.section_code,
+            sec.year_level if sec else None,
+            e.weekday,
+            e.start_min,
+            e.end_min,
+        ):
+            reason = {
+                DirectiveType.NO_CLASS_PERIOD: "falls in a no-class period",
+                DirectiveType.YEAR_LEVEL_TIME_WINDOW: "is outside the year level's class hours",
+            }.get(rule.type, "is outside the section's class hours")
+            preferred_unmet(
+                rule,
+                SoftConstraintCode.SC_05,
+                f"{e.offering_code} at {when(e)} {reason}.",
+                e,
+                off.section_code,
+                e.offering_code,
+            )
+        if e.room_code:
+            for rule in preferred_room_breaches(problem.directives, off.code, e.room_code):
+                text = (
+                    f"{e.offering_code} is in {e.room_code}, a room to avoid."
+                    if rule.type == DirectiveType.AVOID_ROOM
+                    else f"{e.offering_code} is in {e.room_code}, not {rule.room_code}."
+                )
+                preferred_unmet(
+                    rule, SoftConstraintCode.SC_04, text, e, off.section_code, e.offering_code
+                )
+        if e.faculty_code:
+            for rule in preferred_faculty_breaches(problem.directives, off.code, e.faculty_code):
+                preferred_unmet(
+                    rule,
+                    SoftConstraintCode.SC_07,
+                    f"{e.offering_code} is taught by {e.faculty_code}, not {rule.faculty_code}.",
+                    e,
+                    off.section_code,
+                    e.offering_code,
+                )
+            for rule in preferred_faculty_time_breaches(
+                problem.directives, e.faculty_code, e.weekday, e.start_min, e.end_min
+            ):
+                reason = (
+                    "a day the faculty member is kept free"
+                    if rule.type == DirectiveType.FACULTY_NOT_ON_DAY
+                    else "outside the faculty member's teaching hours"
+                )
+                preferred_unmet(
+                    rule,
+                    SoftConstraintCode.SC_01,
+                    f"{e.faculty_code} teaches {e.offering_code} at {when(e)}, {reason}.",
+                    e,
+                    off.section_code,
+                    e.offering_code,
+                )
+            if e.room_code:
+                for rule in preferred_faculty_room_avoids(problem.directives, off.code):
+                    if rule.faculty_code == e.faculty_code and rule.room_code == e.room_code:
+                        preferred_unmet(
+                            rule,
+                            SoftConstraintCode.SC_04,
+                            f"{e.faculty_code} teaches {e.offering_code} in {e.room_code}, "
+                            "a room to avoid.",
+                            e,
+                            off.section_code,
+                            e.offering_code,
+                        )
+    pairs: dict[str, list[ScheduledMeetingEntry]] = defaultdict(list)
+    for e in entries:
+        pairs[e.offering_code].append(e)
+    for off_code, group in pairs.items():
+        off = offering_map.get(off_code)
+        rule = preferred_day_pairs(problem.directives, off) if off and len(group) == 2 else None
+        if off is None or rule is None:
+            continue
+        met_on = sorted((e.weekday for e in group), key=WEEKDAY_ORDER.index)
+        if DAY_PAIR_PARTNERS.get(met_on[0]) == met_on[1]:
+            continue
+        preferred_unmet(
+            rule,
+            SoftConstraintCode.SC_05,
+            f"{off_code} meets on {met_on[0]} and {met_on[1]}, "
+            "not Monday-Wednesday or Tuesday-Thursday.",
+            None,
+            off.section_code,
+            off_code,
+        )
 
     # SC-05 (time of day): classes concentrated in the same period instead of
     # spread over the teaching day. A combined class counts once.

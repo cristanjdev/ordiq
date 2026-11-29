@@ -2,6 +2,7 @@ import type {
   DirectiveType,
   EmploymentType,
   EngineValidationResponse,
+  FacilityType,
   HardConstraintCode,
   RoomType,
   ScheduleStatus,
@@ -60,6 +61,8 @@ export interface SubjectRecord {
   contactHours: number;
   lectureHours: number;
   labHours: number;
+  /** The facility type its laboratory needs; null means any laboratory. */
+  requiredFacilityType: FacilityType | null;
   curriculumVersion: string;
   isCurrentCurriculum: boolean;
   /** The college the subject belongs to. */
@@ -79,6 +82,8 @@ export interface RoomRecord {
   code: string;
   name: string;
   type: RoomType;
+  /** One of FACILITY_TYPES; null for a room whose type has not been set. */
+  facilityType: FacilityType | null;
   capacity: number;
   equipment: string[];
   restrictions: string;
@@ -153,6 +158,8 @@ export interface DirectiveRecord {
   sectionCode: string | null;
   roomCode: string | null;
   offeringCode: string | null;
+  /** YEAR_LEVEL_TIME_WINDOW: the year level the hours apply to. */
+  yearLevel: number | null;
   weekday: Weekday | null;
   startMin: number | null;
   endMin: number | null;

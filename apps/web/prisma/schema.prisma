@@ -166,6 +166,8 @@ model Subject {
   contactHours        Float    @map("contact_hours")
   lectureHours        Float    @default(3) @map("lecture_hours")
   labHours            Float    @default(0) @map("lab_hours")
+  // The facility type its laboratory needs (e.g. PHYSICS_LAB); null = any laboratory
+  requiredFacilityType String?  @map("required_facility_type")
   curriculumVersion   String   @default("2024") @map("curriculum_version")
   isCurrentCurriculum Boolean  @default(true) @map("is_current_curriculum")
   createdAt           DateTime @default(now()) @map("created_at")
@@ -200,6 +202,7 @@ model Room {
   code         String   @unique
   name         String
   type         String // LECTURE | LAB
+  facilityType String?  @map("facility_type") // FACILITY_TYPES; null = not set
   capacity     Int
   equipment    Json     @default("[]")
   restrictions String   @default("")
@@ -323,6 +326,7 @@ model Directive {
   sectionCode  String?  @map("section_code")
   roomCode     String?  @map("room_code")
   offeringCode String?  @map("offering_code")
+  yearLevel    Int?     @map("year_level") // YEAR_LEVEL_TIME_WINDOW
   weekday      String?
   startMin     Int?     @map("start_min")
   endMin       Int?     @map("end_min")

@@ -10,13 +10,13 @@ import {
   FormattedReply,
   prefersReducedMotion,
   RevealReply,
-  TypingIndicator,
+  PendingReplyStatus,
   UserMessage,
 } from "@/features/ai/assistant-chat";
 import motion from "@/features/ai/assistant-motion.module.css";
 import { SkeletonBlock } from "@/components/ui/table-skeleton";
 import { canAskAgain } from "@/lib/assistant-fallback";
-import { titleCase } from "@/lib/display-labels";
+import { sendChatTurn, type WaitingForAi } from "@/lib/assistant-send";
 import { overlayMenu, usePresence } from "@/lib/use-presence";
 import { cn } from "@/lib/utils";
 import { useShell } from "./providers";
@@ -56,20 +56,6 @@ interface ChatTurnDto {
   conversationId: string;
   userMessage?: { id: string };
   assistantMessage?: { id: string };
-}
-
-// Describe the requested topic, without claiming that a backend tool is running.
-function pendingReplyLabel(prompt: string): string {
-  if (/\b(faculty|teacher|instructor|professor|teaching load)\b/i.test(prompt)) {
-    return "Preparing a response about faculty";
-  }
-  if (/\b(room|rooms|laboratory|laboratories)\b/i.test(prompt)) {
-    return "Preparing a response about rooms";
-  }
-  if (/\b(schedule|schedules|scheduling|conflict|conflicts|unscheduled|timetable|time slots?)\b/i.test(prompt)) {
-    return "Preparing a response about the schedule";
-  }
-  return "Preparing your reply";
 }
 
 const STARTER_PROMPTS = [
@@ -145,6 +131,8 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
     editMessageId?: string;
     sentId?: string;
   } | null>(null);
+  // Set while the AI cannot be reached and the chat waits to send the message again.
+  const [waiting, setWaiting] = React.useState<WaitingForAi | null>(null);
   // The reply that just arrived and is still being revealed.
   const [revealId, setRevealId] = React.useState<string | null>(null);
   const listRef = React.useRef<HTMLDivElement>(null);
@@ -238,23 +226,11 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
       retryMessageId?: string;
       editMessageId?: string;
     }) => {
-      const res = await fetch("/api/v1/ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "chat",
-          termCode,
-          conversationId: conversation?.id,
-          prompt,
-          retryMessageId,
-          editMessageId,
-        }),
-      });
-      if (!res.ok) {
-        const err = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-        throw new Error(err.error?.message ?? "The assistant could not answer. Please try again.");
-      }
-      return (await res.json()) as ChatTurnDto;
+      return sendChatTurn<ChatTurnDto>(
+        { action: "chat", termCode, conversationId: conversation?.id, prompt, retryMessageId, editMessageId },
+        "The assistant could not answer. Please try again.",
+        { onWaiting: setWaiting },
+      );
     },
     onMutate: (vars) => {
       setPending(vars);
@@ -273,7 +249,10 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
       setError(err instanceof Error ? err.message : "The assistant could not answer.");
       if (!vars.retryMessageId && !vars.editMessageId) setInputText((current) => current || vars.prompt);
     },
-    onSettled: () => setPending(null),
+    onSettled: () => {
+      setPending(null);
+      setWaiting(null);
+    },
   });
 
   /** Goes back to before a message, unsent; its text returns to the message box. */
@@ -599,8 +578,8 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
           const isUser = msg.role === "user";
           const revealing = !isUser && msg.id === revealId;
           const proposal = msg.parts?.some((p) => p.kind === "proposal_card");
-          // "Source:" chips saved on older replies are no longer shown.
-          const cards = (msg.parts ?? []).filter((p) => p.kind !== "proposal_card" && p.kind !== "doc_source");
+          // Tool labels such as "Conflict Check — Optimal Schedule" are not
+          // shown: the reply says it in plain words.
           return (
             <div key={msg.id} className={cn("flex flex-col gap-1.5", isUser ? "items-end" : "items-start")}>
               {isUser ? (
@@ -643,19 +622,6 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
                   <FormattedReply text={msg.content} />
                 )}
               </div>
-              )}
-              {!isUser && !revealing && cards.length > 0 && (
-                <div className={cn("flex max-w-[88%] flex-wrap gap-1.5", motion.riseIn)}>
-                  {cards.map((p, i) => (
-                    <span
-                      key={`${p.kind}-${i}`}
-                      title={p.title}
-                      className="rounded-full border border-[var(--ordiq-border)] bg-[var(--ordiq-surface)] px-2.5 py-0.5 text-[10px] text-[var(--ordiq-muted)]"
-                    >
-                      {p.title || titleCase(p.kind)}
-                    </span>
-                  ))}
-                </div>
               )}
               {!isUser && !revealing && msg.id === lastMessageId && canAskAgain(msg) && (
                 <button
@@ -700,7 +666,7 @@ export function AiAssistantPanel({ onClose, isMobileDrawer = false }: AiPanelPro
                 {pendingPrompt}
               </div>
             </div>
-            <TypingIndicator label={pendingReplyLabel(pendingPrompt)} />
+            <PendingReplyStatus prompt={pendingPrompt} waiting={waiting} />
           </>
         )}
 

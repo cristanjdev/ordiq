@@ -48,8 +48,8 @@ const GOLDEN: Array<{ q: string; expect: RegExp }> = [
   { q: "How do I import the Excel workbook?", expect: /Importing data|Step 1/ },
   { q: "Where do I set faculty availability?", expect: /Faculty page/ },
   { q: "Where do I add a faculty qualification?", expect: /Faculty page|subjects a faculty member can teach/ },
-  { q: "Where do I change room capacity?", expect: /Rooms & Laboratories page/ },
-  { q: "Does ORDIQ store individual student records?", expect: /Minimization|Courses & Sections page|Scope|D-21|Decision log/i },
+  { q: "Where do I change room capacity?", expect: /Facilities page/ },
+  { q: "Does ORDIQ store individual student records?", expect: /Minimization|Sections page|Scope|D-21|Decision log/i },
   // Reports and portal
   { q: "How do I export the schedule to Excel for portal encoding?", expect: /Reports page|Exporting Reports/ },
   { q: "Does ORDIQ connect to the university portal?", expect: /Reports page|Exporting|Out of scope/ },

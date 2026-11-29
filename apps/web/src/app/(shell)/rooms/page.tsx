@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { RoomsWorkspace } from "@/features/rooms/rooms-workspace";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Rooms & Laboratories" };
-
+/** Rooms & Laboratories is now Facilities; old links still work. */
 export default function RoomsPage() {
-  return <RoomsWorkspace />;
+  redirect("/facilities");
 }

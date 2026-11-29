@@ -1,4 +1,11 @@
-import { EMPLOYMENT_TYPES, ROOM_TYPES, WEEKDAYS } from "@ordiq/contracts";
+import {
+  EMPLOYMENT_TYPES,
+  FACILITY_TYPE_LABELS,
+  FACILITY_TYPES,
+  type FacilityType,
+  ROOM_TYPES,
+  WEEKDAYS,
+} from "@ordiq/contracts";
 import type { FieldOption, FormField } from "@/components/ui/record-form-dialog";
 import {
   COMPONENT_LABELS,
@@ -99,18 +106,37 @@ export function facultyFields(programs: FieldOption[], currentEducation?: string
     { name: "programCode", label: "Department", kind: "select", options: programs, nullable: true, nullLabel: "General (no department)" },
     { name: "employmentType", label: "Employment type", kind: "select", required: true, options: EMPLOYMENT_TYPES.map((v) => ({ value: v, label: EMPLOYMENT_TYPE_LABELS[v] ?? titleCase(v) })) },
     { name: "status", label: "Status", kind: "select", required: true, options: enumOptions(["ACTIVE", "ON_LEAVE", "INACTIVE"]) },
-    { name: "specialization", label: "Specialization", kind: "text", required: true, maxLength: 160, wide: true },
+    {
+      name: "specialization",
+      label: "Specialization",
+      kind: "text",
+      required: true,
+      maxLength: 160,
+      wide: true,
+      help: "Describes the faculty member's field. The subjects they can be assigned, including ones outside this field, are the ones listed in their Qualifications tab.",
+    },
     { name: "education", label: "Highest degree", kind: "select", required: true, options: degreeOptions(currentEducation) },
     { name: "maxLoadUnits", label: "Max load (units)", kind: "number", required: true, min: 1, max: 36 },
     { name: "maxLoadHours", label: "Max load (hours / week)", kind: "number", required: true, min: 1, max: 48 },
   ];
 }
 
+export const FACILITY_TYPE_OPTIONS = enumOptions(FACILITY_TYPES, (v) => FACILITY_TYPE_LABELS[v as FacilityType]);
+/** Laboratory facility types: every type except Lecture Room. */
+export const LAB_FACILITY_OPTIONS = FACILITY_TYPE_OPTIONS.filter((o) => o.value !== "LECTURE_ROOM");
+
 export function roomFields(): FormField[] {
   return [
     { name: "code", label: "Room code", kind: "text", required: true, lockedOnEdit: true, maxLength: 30, placeholder: "e.g. ENG-301" },
     { name: "name", label: "Room name", kind: "text", required: true, maxLength: 120 },
-    { name: "type", label: "Room type", kind: "select", required: true, options: enumOptions(ROOM_TYPES, (v) => ROOM_TYPE_LABELS[v] ?? titleCase(v)) },
+    {
+      name: "facilityType",
+      label: "Facility type",
+      kind: "select",
+      required: true,
+      options: FACILITY_TYPE_OPTIONS,
+      help: "A Lecture Room holds lectures; every other type is a laboratory. Laboratory subjects that need one type are placed only in it.",
+    },
     { name: "capacity", label: "Seats", kind: "number", required: true, min: 1, max: 300 },
     { name: "status", label: "Status", kind: "select", required: true, options: enumOptions(["ACTIVE", "MAINTENANCE", "INACTIVE"]) },
     { name: "equipment", label: "Equipment", kind: "tags", wide: true, placeholder: "Projector, Whiteboard, Air-conditioning", help: "Separate items with commas." },
@@ -129,6 +155,15 @@ export function subjectFields(programs: FieldOption[]): FormField[] {
     { name: "units", label: "Units", kind: "number", required: true, min: 1, max: 12 },
     { name: "lectureHours", label: "Lecture hours", kind: "number", required: true, min: 0, max: 12 },
     { name: "labHours", label: "Lab hours", kind: "number", required: true, min: 0, max: 12 },
+    {
+      name: "requiredFacilityType",
+      label: "Laboratory facility needed",
+      kind: "select",
+      options: LAB_FACILITY_OPTIONS,
+      nullable: true,
+      nullLabel: "Any laboratory",
+      help: "For subjects with lab hours: the laboratory is scheduled only in a facility of this type.",
+    },
     { name: "contactHours", label: "Contact hours / week", kind: "number", required: true, min: 1, max: 18 },
     { name: "curriculumVersion", label: "Curriculum version", kind: "text", required: true, maxLength: 30 },
     { name: "isCurrentCurriculum", label: "Part of the current curriculum", kind: "checkbox", wide: true },
@@ -183,6 +218,10 @@ export const EDITABLE_DIRECTIVE_TYPES = [
   "AVOID_ROOM",
   "REQUIRE_ROOM",
   "ASSIGN_FACULTY",
+  "NO_CLASS_PERIOD",
+  "YEAR_LEVEL_TIME_WINDOW",
+  "OVERFLOW_DAY",
+  "DAY_PAIRS",
 ] as const;
 
 export type EditableDirectiveType = (typeof EDITABLE_DIRECTIVE_TYPES)[number];
@@ -196,6 +235,10 @@ export const DIRECTIVE_TYPE_LABELS: Record<string, string> = {
   PIN_MEETING: "Pin a meeting",
   ASSIGN_FACULTY: "Assign faculty",
   SET_WEIGHT: "Priority weight",
+  NO_CLASS_PERIOD: "No-class period",
+  YEAR_LEVEL_TIME_WINDOW: "Year-level class hours",
+  OVERFLOW_DAY: "Overflow day",
+  DAY_PAIRS: "Mon–Wed / Tue–Thu pairs",
 };
 
 /** Fields for one directive type; mirrors directiveInputSchema on the server. */
@@ -232,6 +275,32 @@ export function directiveFields(
       break;
     case "ASSIGN_FACULTY":
       fields.push(offering, faculty);
+      break;
+    case "NO_CLASS_PERIOD":
+      fields.push(
+        { name: "startMin", label: "No classes from", kind: "time", required: true },
+        { name: "endMin", label: "Until", kind: "time", required: true },
+        { name: "weekday", label: "Day", kind: "select", options: WEEKDAY_OPTIONS, nullable: true, nullLabel: "Every teaching day" },
+      );
+      break;
+    case "YEAR_LEVEL_TIME_WINDOW":
+      fields.push(
+        { name: "yearLevel", label: "Year level", kind: "number", required: true, min: 1, max: 5 },
+        start,
+        end,
+      );
+      break;
+    case "OVERFLOW_DAY":
+      fields.push({
+        name: "weekday",
+        label: "Overflow day",
+        kind: "select",
+        required: true,
+        options: WEEKDAY_OPTIONS,
+        help: "Classes go on this day only when the other days are full. Give a final overflow day (e.g. Saturday) a higher weight than the first (e.g. Friday).",
+      });
+      break;
+    case "DAY_PAIRS":
       break;
   }
   fields.push(

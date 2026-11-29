@@ -87,11 +87,68 @@
   animation-delay: 0.3s;
 }
 
+/* A sent message opening into its editor: it grows out from the bubble's
+   right edge, where the message sat, while the space below glides open. */
+@keyframes edit-open {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+    clip-path: inset(-8px -8px -8px 45% round 18px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    clip-path: inset(-8px -8px -8px -8px round 18px);
+  }
+}
+
+@keyframes leave {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@keyframes bubble-back {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.editOpen {
+  transform-origin: right center;
+  animation: edit-open 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* The editor or the revert question closing. */
+.leave {
+  transform-origin: right center;
+  animation: leave 170ms ease-in both;
+}
+
+/* The message bubble returning after its editor closes. */
+.bubbleBack {
+  transform-origin: right center;
+  animation: bubble-back 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .screenIn,
   .riseIn,
   .itemIn,
   .textIn,
+  .editOpen,
+  .leave,
+  .bubbleBack,
   .dots > span {
     animation: none;
   }

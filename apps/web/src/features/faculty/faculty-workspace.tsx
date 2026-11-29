@@ -505,7 +505,7 @@ export function FacultyWorkspace() {
                           type="button"
                           onClick={() => setDetailsFor(faculty)}
                           className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--ordiq-muted)] transition-colors hover:bg-[var(--ordiq-surface-muted)] hover:text-[var(--ordiq-maroon)]"
-                          title="Availability & preferences"
+                          title="Availability, qualifications & preferences"
                           aria-haspopup="dialog"
                           aria-label={`Open details for ${faculty.name}`}
                         >

@@ -101,11 +101,17 @@ export interface OfferingItem {
   combinedClassGroup: string | null;
 }
 
-export function CurriculumWorkspace() {
+/**
+ * The Subjects page shows the subject catalog; the Sections page shows the
+ * student sections and, in a second tab, the course offerings given to them.
+ */
+export type CurriculumView = "subjects" | "sections";
+
+export function CurriculumWorkspace({ view }: { view: CurriculumView }) {
   const { selectedTerm } = useShell();
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = React.useState<CurriculumTab>("subjects");
+  const [activeTab, setActiveTab] = React.useState<CurriculumTab>(view);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [selectedProgram, setSelectedProgram] = React.useState<string>("ALL");
   const [selectedYear, setSelectedYear] = React.useState<string>("ALL");
@@ -273,6 +279,9 @@ export function CurriculumWorkspace() {
   const totalSections = sections.length;
   const totalStudents = sections.reduce((acc, s) => acc + (s.studentCount || 0), 0);
   const totalOfferings = offerings.length;
+  const labSubjects = subjects.filter((s) => s.labHours > 0).length;
+  const subjectPrograms = new Set(subjects.map((s) => s.programCode).filter(Boolean)).size;
+  const currentSubjects = subjects.filter((s) => s.isCurrentCurriculum).length;
 
   // Filtered Items based on active tab
   const filteredSubjects = subjects.filter((subj) => {
@@ -346,10 +355,12 @@ export function CurriculumWorkspace() {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-[var(--ordiq-ink)]">
-          Curriculum, Sections & Course Offerings
+          {view === "subjects" ? "Subjects" : "Sections & Course Offerings"}
         </h1>
         <p className="mt-0.5 text-xs text-[var(--ordiq-muted)]">
-          Manage engineering degree subjects, student section cohorts, and semester course offerings for schedule allocation.
+          {view === "subjects"
+            ? "The engineering subject catalog: units, lecture and laboratory hours, and the programs and year levels that take each subject."
+            : "Student sections for the term and the course offerings each section takes, which the schedule allocates."}
         </p>
       </div>
 
@@ -359,85 +370,44 @@ export function CurriculumWorkspace() {
         </div>
       )}
 
-      {/* Curriculum KPIs (Dedicated to Academic Curriculum) */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[var(--ordiq-muted)]">
-                Curriculum Subjects
-              </span>
-              <BookOpen className="h-4 w-4 text-[var(--ordiq-maroon)]" />
-            </div>
-            <div className="mt-2 text-2xl font-bold tracking-tight text-[var(--ordiq-ink)]">
-              {totalSubjects}
-            </div>
-            <p className="mt-0.5 text-[11px] text-[var(--ordiq-muted)]">
-              2024 Engineering syllabus
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[var(--ordiq-muted)]">
-                Active Sections
-              </span>
-              <GraduationCap className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-            </div>
-            <div className="mt-2 text-2xl font-bold tracking-tight text-[var(--ordiq-ink)]">
-              {totalSections}
-            </div>
-            <p className="mt-0.5 text-[11px] text-[var(--ordiq-muted)]">
-              Across 7 degree programs
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[var(--ordiq-muted)]">
-                Total Enrolled Students
-              </span>
-              <Users2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            </div>
-            <div className="mt-2 text-2xl font-bold tracking-tight text-[var(--ordiq-ink)]">
-              {totalStudents}
-            </div>
-            <p className="mt-0.5 text-[11px] text-[var(--ordiq-muted)]">
-              Aggregate section counts only
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[var(--ordiq-muted)]">
-                Term Course Offerings
-              </span>
-              <CalendarCheck2 className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-            </div>
-            <div className="mt-2 text-2xl font-bold tracking-tight text-[var(--ordiq-ink)]">
-              {totalOfferings}
-            </div>
-            <p className="mt-0.5 text-[11px] text-[var(--ordiq-muted)]">
-              Lecture & lab class targets
-            </p>
-          </CardContent>
-        </Card>
+      <div className={cn("grid grid-cols-2 gap-3", view === "subjects" ? "sm:grid-cols-4" : "sm:grid-cols-3")}>
+        {(view === "subjects"
+          ? [
+              { label: "Curriculum Subjects", value: totalSubjects, note: "In the subject catalog", icon: BookOpen, tone: "text-[var(--ordiq-maroon)]" },
+              { label: "With Laboratory", value: labSubjects, note: "Subjects that have lab hours", icon: CalendarCheck2, tone: "text-amber-600 dark:text-amber-400" },
+              { label: "Degree Programs", value: subjectPrograms, note: "Programs with their own subjects", icon: GraduationCap, tone: "text-indigo-600 dark:text-indigo-400" },
+              { label: "Current Curriculum", value: currentSubjects, note: "Subjects in the current curriculum", icon: Users2, tone: "text-emerald-600 dark:text-emerald-400" },
+            ]
+          : [
+              { label: "Active Sections", value: totalSections, note: "Student sections this term", icon: GraduationCap, tone: "text-indigo-600 dark:text-indigo-400" },
+              { label: "Total Enrolled Students", value: totalStudents, note: "Aggregate section counts only", icon: Users2, tone: "text-emerald-600 dark:text-emerald-400" },
+              { label: "Term Course Offerings", value: totalOfferings, note: "Lecture & lab class targets", icon: CalendarCheck2, tone: "text-amber-600 dark:text-amber-400" },
+            ]
+        ).map((kpi) => {
+          const Icon = kpi.icon;
+          return (
+            <Card key={kpi.label}>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-[var(--ordiq-muted)]">{kpi.label}</span>
+                  <Icon className={cn("h-4 w-4", kpi.tone)} />
+                </div>
+                <div className="mt-2 text-2xl font-bold tracking-tight text-[var(--ordiq-ink)]">{kpi.value}</div>
+                <p className="mt-0.5 text-[11px] text-[var(--ordiq-muted)]">{kpi.note}</p>
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
       {/* Curriculum Sub-Views Table */}
       <Card className="overflow-hidden">
         {/* Top Tab Strip (Full Width Responsive Tab Design) */}
+        {view === "sections" && (
         <div className="p-2 sm:p-2.5 bg-[var(--ordiq-surface-muted)]/70">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 sm:gap-2 w-full">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2 w-full">
             {(
               [
-                { id: "subjects", label: "Subjects Catalog", icon: BookOpen, count: totalSubjects },
                 { id: "sections", label: "Student Sections", icon: GraduationCap, count: totalSections },
                 { id: "offerings", label: "Course Offerings", icon: CalendarCheck2, count: totalOfferings },
               ] as const
@@ -480,6 +450,7 @@ export function CurriculumWorkspace() {
             })}
           </div>
         </div>
+        )}
 
         {/* Toolbar: Add, Import, Export, Search, Filters */}
         <div className="flex flex-wrap items-center gap-2.5 p-3 sm:px-4">

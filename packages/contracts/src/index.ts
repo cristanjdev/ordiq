@@ -80,6 +80,10 @@ export const DIRECTIVE_TYPES: readonly DirectiveType[] = [
   "PIN_MEETING",
   "ASSIGN_FACULTY",
   "SET_WEIGHT",
+  "NO_CLASS_PERIOD",
+  "YEAR_LEVEL_TIME_WINDOW",
+  "OVERFLOW_DAY",
+  "DAY_PAIRS",
 ] as const;
 
 export const WEEKDAYS = [
@@ -102,6 +106,55 @@ export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
 
 export const ROOM_TYPES = ["LECTURE", "LAB"] as const;
 export type RoomType = (typeof ROOM_TYPES)[number];
+
+/** The college's facility types (client revision, November 2026). */
+export const FACILITY_TYPES = [
+  "LECTURE_ROOM",
+  "COMPUTER_LAB",
+  "PHYSICS_LAB",
+  "CIVIL_LAB",
+  "ELECTRICAL_LAB",
+  "MECHANICAL_LAB",
+  "REFRIGERATION_LAB",
+  "IE_LAB",
+  "MICROPROCESSOR_LAB",
+  "ELECTRONICS_LAB",
+  "WORKSHOP_LAB",
+] as const;
+export type FacilityType = (typeof FACILITY_TYPES)[number];
+
+export const FACILITY_TYPE_LABELS: Record<FacilityType, string> = {
+  LECTURE_ROOM: "Lecture Room",
+  COMPUTER_LAB: "Computer Lab",
+  PHYSICS_LAB: "Physics Lab",
+  CIVIL_LAB: "Civil Laboratory Room",
+  ELECTRICAL_LAB: "Electrical Laboratory Room",
+  MECHANICAL_LAB: "Mechanical Laboratory Room",
+  REFRIGERATION_LAB: "Refrigeration Mechanical Laboratory Room",
+  IE_LAB: "IE Laboratory Room",
+  MICROPROCESSOR_LAB: "Microprocessor/Computer Laboratory Room",
+  ELECTRONICS_LAB: "Electronics Laboratory Room",
+  WORKSHOP_LAB: "Workshop Lab",
+};
+
+/** A Lecture Room holds lectures; every other facility type is a laboratory. */
+export function roomTypeForFacility(type: FacilityType): RoomType {
+  return type === "LECTURE_ROOM" ? "LECTURE" : "LAB";
+}
+
+/** Reads a facility type from its code or its label, as typed in a workbook. */
+export function parseFacilityType(value: unknown): FacilityType | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  const text = String(value).trim();
+  if (text === "") return null;
+  const key = text.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "");
+  if ((FACILITY_TYPES as readonly string[]).includes(key)) return key as FacilityType;
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const wanted = norm(text);
+  const match = FACILITY_TYPES.find((t) => norm(FACILITY_TYPE_LABELS[t]) === wanted);
+  return match ?? (text as FacilityType);
+}
 
 export const SCHEDULE_STATUSES = ["CANDIDATE", "ACCEPTED", "ARCHIVED"] as const;
 export type ScheduleStatus = (typeof SCHEDULE_STATUSES)[number];

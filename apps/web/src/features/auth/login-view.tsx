@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Check,
   Copy,
-  Download,
   Eye,
   EyeOff,
   Info,
@@ -114,7 +113,6 @@ export function LoginView({
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [copied, setCopied] = React.useState<"secret" | "codes" | null>(null);
-  const [copyFailed, setCopyFailed] = React.useState(false);
   const [isQrModalOpen, setIsQrModalOpen] = React.useState(false);
   const qrModal = usePresence(isQrModalOpen);
   const [modalTab, setModalTab] = React.useState<"qr" | "key">("qr");
@@ -330,7 +328,6 @@ export function LoginView({
     const text = kind === "secret" ? (enrollment?.secretBase32 ?? "") : recoveryCodes.join("\n");
     if (!text) return;
     const ok = await copyText(text);
-    setCopyFailed(!ok);
     if (ok) {
       setCopied(kind);
       setTimeout(() => setCopied(null), 2500);

@@ -36,3 +36,18 @@ export function useCodeOptions(segment: string, params?: Record<string, string>)
   });
   return React.useMemo(() => toOptions(query.data ?? []), [query.data]);
 }
+
+const NO_ITEMS: CodeNamed[] = [];
+
+/** The full records of a master-data list, sharing the cache of useCodeOptions. */
+export function useRecordItems<T extends { code: string }>(
+  segment: string,
+  params?: Record<string, string>,
+): T[] {
+  const query = useQuery({
+    queryKey: ["options", segment, params ?? null],
+    queryFn: () => fetchItems<CodeNamed>(segment, params),
+    staleTime: 60_000,
+  });
+  return (query.data ?? NO_ITEMS) as T[];
+}

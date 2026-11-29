@@ -22,7 +22,7 @@ import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 import { OrdiqLogo } from "@/components/ui/ordiq-logo";
 import { SkeletonBlock } from "@/components/ui/table-skeleton";
 import { canAskAgain } from "@/lib/assistant-fallback";
-import { titleCase } from "@/lib/display-labels";
+import { pendingStatus, sendChatTurn, type WaitingForAi } from "@/lib/assistant-send";
 import { overlayMenu, useLastDefined, usePresence } from "@/lib/use-presence";
 import motion from "./assistant-motion.module.css";
 import { cn } from "@/lib/utils";
@@ -94,20 +94,6 @@ function greeting(now = new Date()): string {
   if (h < 12) return "Good morning";
   if (h < 18) return "Good afternoon";
   return "Good evening";
-}
-
-// Describe the requested topic, without claiming that a backend tool is running.
-function pendingReplyLabel(prompt: string): string {
-  if (/\b(faculty|teacher|instructor|professor|teaching load)\b/i.test(prompt)) {
-    return "Preparing a response about faculty";
-  }
-  if (/\b(room|rooms|laboratory|laboratories)\b/i.test(prompt)) {
-    return "Preparing a response about rooms";
-  }
-  if (/\b(schedule|schedules|scheduling|conflict|conflicts|unscheduled|timetable|time slots?)\b/i.test(prompt)) {
-    return "Preparing a response about the schedule";
-  }
-  return "Preparing a reply";
 }
 
 function formatTime(iso: string): string {
@@ -693,6 +679,42 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
+ * When `key` changes (a message opens its editor or the revert question), the
+ * element glides from its old height to its new one, so the messages below
+ * move smoothly instead of jumping.
+ */
+function useHeightMorph(ref: React.RefObject<HTMLElement | null>, key: string): void {
+  const lastHeight = React.useRef<number | null>(null);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const to = el.scrollHeight;
+    const from = lastHeight.current;
+    lastHeight.current = to;
+    if (from === null || Math.abs(from - to) < 2 || prefersReducedMotion() || !el.animate) return;
+    const anim = el.animate(
+      [
+        { height: `${from}px`, overflow: "hidden" },
+        { height: `${to}px`, overflow: "hidden" },
+      ],
+      { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+    return () => anim.cancel();
+  }, [ref, key]);
+  // Keep the resting height current (the editor grows as the Dean types).
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (el.getAnimations?.().length) return;
+      lastHeight.current = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  });
+}
+
+/**
  * Shows a reply that has just arrived word by word, the way a streamed answer
  * reads. The text is the saved reply; only its display is paced.
  */
@@ -737,7 +759,7 @@ export function RevealReply({
   return <FormattedReply text={tokens.slice(0, count).join("")} />;
 }
 
-export function TypingIndicator({ label }: { label: string }) {
+export function TypingIndicator({ label, detail }: { label: string; detail?: string }) {
   return (
     <div role="status" className={cn("flex items-center gap-3 text-[var(--ordiq-muted)]", motion.riseIn)}>
       <span aria-hidden="true" className={cn(motion.dots, "text-[var(--ordiq-maroon)] dark:text-[var(--ordiq-orange)]")}>
@@ -745,9 +767,27 @@ export function TypingIndicator({ label }: { label: string }) {
         <span />
         <span />
       </span>
-      <span className="text-xs">{label}…</span>
+      <span className="text-xs">
+        {label}…
+        {detail && <span className="ml-1.5 tabular-nums opacity-75">{detail}</span>}
+      </span>
     </div>
   );
+}
+
+/**
+ * The status under a message on its way: what the reply is about, how long it
+ * has taken, and, when the AI cannot be reached, when the chat tries again.
+ */
+export function PendingReplyStatus({ prompt, waiting }: { prompt: string; waiting: WaitingForAi | null }) {
+  const [startedAt] = React.useState(() => Date.now());
+  const [now, setNow] = React.useState(() => Date.now());
+  React.useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const status = pendingStatus(prompt, now - startedAt, waiting, now);
+  return <TypingIndicator label={status.label} detail={status.detail} />;
 }
 
 interface ChatPaneProps {
@@ -787,6 +827,8 @@ export function ChatPane({
     sentId?: string;
   } | null>(null);
   const [error, setError] = React.useState<{ message: string; conversationId: string | null } | null>(null);
+  // Set while the AI cannot be reached and the chat waits to send the message again.
+  const [waiting, setWaiting] = React.useState<WaitingForAi | null>(null);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   // The reply that just arrived and is still being revealed.
   const [revealId, setRevealId] = React.useState<string | null>(null);
@@ -834,7 +876,7 @@ export function ChatPane({
       retryMessageId?: string;
       editMessageId?: string;
     }) =>
-      postAi<{ conversationId: string; userMessage?: { id: string }; assistantMessage?: { id: string } }>(
+      sendChatTurn<{ conversationId: string; userMessage?: { id: string }; assistantMessage?: { id: string } }>(
         {
           action: "chat",
           termCode,
@@ -844,6 +886,7 @@ export function ChatPane({
           editMessageId: vars.editMessageId,
         },
         "The assistant could not answer. Please try again.",
+        { onWaiting: setWaiting },
       ),
     onMutate: (vars) => {
       setPending(vars);
@@ -872,7 +915,10 @@ export function ChatPane({
         setInput((current) => current || vars.prompt);
       }
     },
-    onSettled: () => setPending(null),
+    onSettled: () => {
+      setPending(null);
+      setWaiting(null);
+    },
   });
 
   const allMessages = conversation?.messages ?? [];
@@ -1170,8 +1216,8 @@ export function ChatPane({
             }
             const revealing = m.id === revealId;
             const proposal = m.parts?.some((p) => p.kind === "proposal_card");
-            // "Source:" chips saved on older replies are no longer shown.
-          const cards = (m.parts ?? []).filter((p) => p.kind !== "proposal_card" && p.kind !== "doc_source");
+            // Tool labels such as "Conflict Check — Optimal Schedule" are not
+            // shown: the reply says it in plain words.
             return (
               <div key={m.id} className={cn("group", revealing && motion.textIn)}>
                 <div className="min-w-0 space-y-2 text-[var(--ordiq-ink)]">
@@ -1179,19 +1225,6 @@ export function ChatPane({
                     <RevealReply text={m.content} onProgress={followReveal} onDone={endReveal} />
                   ) : (
                     <FormattedReply text={m.content} />
-                  )}
-                  {!revealing && cards.length > 0 && (
-                    <div className={cn("flex flex-wrap gap-1.5", motion.riseIn)}>
-                      {cards.map((p, i) => (
-                        <span
-                          key={`${p.kind}-${i}`}
-                          title={p.title}
-                          className="rounded-full border border-[var(--ordiq-border)] bg-[var(--ordiq-surface)] px-2.5 py-0.5 text-[11px] text-[var(--ordiq-muted)]"
-                        >
-                          {p.title || titleCase(p.kind)}
-                        </span>
-                      ))}
-                    </div>
                   )}
                   {!revealing && m.id === lastMessageId && canAskAgain(m) && (
                     <button
@@ -1249,7 +1282,7 @@ export function ChatPane({
                   {pendingHere.prompt}
                 </div>
               </div>
-              <TypingIndicator label={pendingReplyLabel(pendingHere.prompt)} />
+              <PendingReplyStatus prompt={pendingHere.prompt} waiting={waiting} />
             </>
           )}
 
@@ -1322,7 +1355,25 @@ export function UserMessage({
   const [editing, setEditing] = React.useState(false);
   const [confirmRevert, setConfirmRevert] = React.useState(false);
   const [draft, setDraft] = React.useState(content);
+  // The editor or the revert question on its way out (it fades before it goes).
+  const [leaving, setLeaving] = React.useState<"edit" | "revert" | null>(null);
+  // The bubble fades back in after the editor closes, not on first show.
+  const [returned, setReturned] = React.useState(false);
   const editRef = React.useRef<HTMLTextAreaElement>(null);
+  const wrapRef = React.useRef<HTMLDivElement>(null);
+  useHeightMorph(wrapRef, `${editing}-${confirmRevert}`);
+
+  const leave = (what: "edit" | "revert", then: () => void) => {
+    if (prefersReducedMotion()) {
+      then();
+      return;
+    }
+    setLeaving(what);
+    window.setTimeout(() => {
+      setLeaving(null);
+      then();
+    }, 170);
+  };
 
   React.useLayoutEffect(() => {
     const el = editRef.current;
@@ -1339,8 +1390,12 @@ export function UserMessage({
   }, [editing]);
 
   const cancel = () => {
-    setEditing(false);
-    setDraft(content);
+    if (leaving) return;
+    leave("edit", () => {
+      setEditing(false);
+      setReturned(true);
+      setDraft(content);
+    });
   };
   const submit = () => {
     const text = draft.trim();
@@ -1351,6 +1406,7 @@ export function UserMessage({
 
   if (editing && onResend) {
     return (
+      <div ref={wrapRef} className="w-full">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -1359,7 +1415,7 @@ export function UserMessage({
         className={cn(
           "ml-auto w-full max-w-[85%] rounded-2xl border border-[var(--ordiq-maroon)]/40 bg-[var(--ordiq-surface)] shadow-sm ring-2 ring-[var(--ordiq-maroon)]/10 dark:border-[var(--ordiq-orange)]/50",
           compact ? "p-2.5" : "p-3",
-          motion.riseIn,
+          leaving === "edit" ? motion.leave : motion.editOpen,
         )}
       >
         <textarea
@@ -1406,6 +1462,7 @@ export function UserMessage({
           </button>
         </div>
       </form>
+      </div>
     );
   }
 
@@ -1425,7 +1482,7 @@ export function UserMessage({
         : `It and the ${laterCount} messages after it leave the chat`;
 
   return (
-    <div className="group/msg w-full">
+    <div ref={wrapRef} className="group/msg w-full">
       <div className="flex w-full items-center justify-end gap-0.5">
         {onRevert && (
           <button
@@ -1444,6 +1501,7 @@ export function UserMessage({
             type="button"
             onClick={() => {
               setConfirmRevert(false);
+              setLeaving(null);
               setDraft(content);
               setEditing(true);
             }}
@@ -1455,7 +1513,7 @@ export function UserMessage({
             <Pencil className={iconClass} />
           </button>
         )}
-        <div className={cn(bubbleClassName, "ml-0.5")}>{content}</div>
+        <div className={cn(bubbleClassName, "ml-0.5", returned && motion.bubbleBack)}>{content}</div>
       </div>
       {confirmRevert && onRevert && (
         <div
@@ -1464,7 +1522,7 @@ export function UserMessage({
           className={cn(
             "mt-2 ml-auto flex max-w-[85%] flex-col gap-2 rounded-xl border border-[var(--ordiq-border)] bg-[var(--ordiq-surface)] shadow-sm sm:flex-row sm:items-center sm:justify-between",
             compact ? "p-2.5 text-[11px] sm:flex-col sm:items-stretch" : "p-3 text-xs",
-            motion.riseIn,
+            leaving === "revert" ? motion.leave : motion.riseIn,
           )}
         >
           <p className="leading-relaxed text-[var(--ordiq-ink)]">
@@ -1474,7 +1532,9 @@ export function UserMessage({
           <div className="flex shrink-0 justify-end gap-2">
             <button
               type="button"
-              onClick={() => setConfirmRevert(false)}
+              onClick={() => {
+                if (!leaving) leave("revert", () => setConfirmRevert(false));
+              }}
               className={cn(
                 "cursor-pointer rounded-full border border-[var(--ordiq-border)] font-medium text-[var(--ordiq-ink)] transition-colors hover:bg-[var(--ordiq-surface-muted)]",
                 btnSize,

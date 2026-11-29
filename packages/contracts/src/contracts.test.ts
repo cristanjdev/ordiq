@@ -9,10 +9,10 @@ import {
 
 describe("@ordiq/contracts", () => {
   it("exports the complete Section 6 constraint and directive catalogues", () => {
-    expect(HARD_CONSTRAINT_CODES).toHaveLength(15);
+    expect(HARD_CONSTRAINT_CODES).toHaveLength(16);
     expect(NON_WAIVABLE_HARD_CONSTRAINTS).toEqual(["HC-01", "HC-02", "HC-03"]);
     expect(SOFT_CONSTRAINT_CODES).toHaveLength(16);
-    expect(DIRECTIVE_TYPES).toHaveLength(8);
+    expect(DIRECTIVE_TYPES).toHaveLength(12);
     expect(WEEKDAYS).toContain("MONDAY");
   });
 });

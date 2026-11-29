@@ -1,6 +1,7 @@
 import type { Weekday } from "@ordiq/contracts";
+import { clockTime, describeOffering, plainReply } from "./plain-language";
 import { withAudit } from "../../platform/audit";
-import { canAskAgain, PROVIDER_FALLBACK_NOTE, withoutFallbackNote } from "@/lib/assistant-fallback";
+import { canAskAgain, withoutFallbackNote } from "@/lib/assistant-fallback";
 import { AppError } from "../../platform/errors";
 import { logger } from "../../platform/logger";
 import { runLiveAssistantTurn } from "./live-assistant";
@@ -37,7 +38,21 @@ Capabilities & Boundaries:
 3. You may ONLY invoke the 14 approved read and draft tools (get_data_readiness, check_conflicts, compare_candidates, get_schedule_summary, get_entries, get_unscheduled, get_unmet_preferences, get_faculty_load, get_room_utilization, find_alternative_slots, get_recommendations, add_directive, generate_schedule, propose_change).
 4. You have NO ability and NO tool to apply a proposal, accept an official schedule, delete any record, edit master data, create user accounts, forecast enrollment, or process individual student records. Always refuse such requests clearly and explain that the Dean must confirm changes through the workspace UI.
 5. ORDIQ generates ONE optimal schedule per term (the Generate Optimal Schedule button on the Schedules page) and shows its Evaluation. It no longer generates three candidate schedules (Balanced, Faculty First, Student First); never describe candidates or a candidate comparison as part of the current system.
-6. Refer to pages by their sidebar names (Dashboard, Faculty, Courses & Sections, Rooms & Laboratories, Schedules, Rules & Preferences, Reports, AI Assistant, Settings) and tabs, never by a web address or path such as /schedules.`;
+6. Refer to pages by their sidebar names (Dashboard, Faculty, Subjects, Sections, Facilities, Schedules, Rules & Preferences, Reports, AI Assistant, Settings) and tabs, never by a web address or path such as /schedules.
+7. When the Dean asks to add scheduling rules, add each one with add_directive (one call per rule) and then list what was added. Rules that fit no directive type, or that are missing a detail such as the year level, are listed back with what is needed; never invent the missing detail.
+8. Write for the Dean, who is not technical. Use short plain sentences or simple bullet points, never field labels such as "Offering:", "Reason:" or "Explanation:". Never show internal codes or field names: offering codes (OFF-...), codes in capitals with underscores (NO_COMMON_SLOT, NO_CLASS_PERIOD), schedule or directive ids, meeting indexes, minutes, or JSON keys. Name a class by its subject code and name and its section (for example "SCIE102E General Chemistry for Section G2A2-2", or "CHEM111L Chemistry for Engineers Laboratory"); always write "Section" and "Laboratory" in full with a capital letter, never "section" or "lab", say "the 2nd meeting" using meetingNumber, give times as day and clock time from the time field (for example "Monday 1:00–2:30 PM"), give reasons in words from the reason field, and name a rule by its ruleName, adding the rule code only in brackets if at all. Do not format anything as code.`;
+
+/**
+ * "Add these rules", "idagdag ang mga patakaran": the built-in assistant cannot
+ * read rules from free text, so it says so instead of guessing a rule.
+ */
+const ADD_RULES_REQUEST =
+  /\b(?:add|create|set\s+up|put|include|save|idagdag|ilagay|i-?add|lagyan)\b[\s\S]*\b(?:rules|directives|constraints|patakaran|panuntunan)\b/i;
+
+const OFFLINE_ADD_RULES_REPLY =
+  "The built-in assistant cannot read rules from a message, so no rule was added. " +
+  "The AI adds them to Dean Directives once it is reachable again: choose Ask the AI again. " +
+  "They can also be added on Rules & Preferences, in the Dean Directives tab.";
 
 export interface ChatTurnInput {
   termCode: string;
@@ -495,14 +510,14 @@ function synthesizeReplyFromToolResult(
         warningCount: number;
         iso25012Scores: { overall: number };
       };
-      return `Data readiness check complete: overall data quality is ${r.iso25012Scores.overall}% (${r.criticalCount} critical gaps, ${r.warningCount} warnings). ${r.canGenerate ? "The term is ready for schedule generation." : "Generation is blocked until critical gaps are resolved."}`;
+      return `The term's data is ${r.iso25012Scores.overall}% complete and consistent, with ${r.criticalCount} problem(s) that must be fixed and ${r.warningCount} to review. ${r.canGenerate ? "The schedule can be generated." : "The schedule cannot be generated until the problems are fixed."}`;
     }
     case "check_conflicts": {
       const c = toolResult.rawResult as {
         candidateLabel?: string;
         hardViolationCount: number;
       };
-      return `Conflict check for ${c.candidateLabel ?? "the current schedule"}${facAlias ? ` (${facAlias})` : ""}: ${c.hardViolationCount} unresolved conflict(s) detected.`;
+      return `${c.candidateLabel ?? "The current schedule"}${facAlias ? ` (${facAlias})` : ""} has ${c.hardViolationCount} conflict(s) still to resolve.`;
     }
     case "compare_candidates": {
       const comp = toolResult.rawResult as {
@@ -523,26 +538,29 @@ function synthesizeReplyFromToolResult(
         totalMeetings: number;
         roomUtilization: number;
       };
-      return `Summary for ${s.candidateLabel}: ${s.totalScheduledMeetings}/${s.totalMeetings} meetings placed, ${s.hardViolationCount} hard conflicts, quality score ${s.qualityScore}, and ${s.roomUtilization}% room utilization.`;
+      return `${s.candidateLabel}: ${s.totalScheduledMeetings} of ${s.totalMeetings} class meetings have a time and room, ${s.hardViolationCount} conflict(s) remain, the quality score is ${s.qualityScore} out of 100, and rooms are in use ${s.roomUtilization}% of the available time.`;
     }
     case "get_entries": {
-      const e = toolResult.rawResult as { entries: Array<{ offeringCode: string; weekday: string; roomCode: string; facultyCode: string }> };
+      const e = toolResult.rawResult as {
+        entries: Array<{ offeringCode: string; weekday: string; startMin: number; endMin: number; roomCode: string; facultyCode: string }>;
+      };
       const firstFew = e.entries
         .slice(0, 3)
         .map((item) => {
-          const alias = state.faculty.get(item.facultyCode)?.alias ?? item.facultyCode;
-          return `${item.offeringCode} (${item.weekday}, ${item.roomCode}, ${alias})`;
+          const alias = state.faculty.get(item.facultyCode)?.alias ?? "no faculty yet";
+          const when = `${titleCaseDay(item.weekday)} ${clockTime(item.startMin)}–${clockTime(item.endMin)}`;
+          return `${describeOffering(item.offeringCode) ?? item.offeringCode}: ${when} in room ${item.roomCode || "not set"}, ${alias}`;
         })
-        .join("; ");
-      return `Found ${e.entries.length} matching class meeting(s)${facAlias ? ` for ${facAlias}` : ""}${firstFew ? `: ${firstFew}` : "."}`;
+        .join("\n- ");
+      return `Found ${e.entries.length} class meeting(s)${facAlias ? ` for ${facAlias}` : ""}${firstFew ? `, for example:\n- ${firstFew}` : "."}`;
     }
     case "get_unscheduled": {
       const u = toolResult.rawResult as { unscheduledCount: number };
-      return `There are currently ${u.unscheduledCount} unscheduled meeting(s) requiring placement or constraint adjustment.`;
+      return `${u.unscheduledCount} class meeting(s) have no time or room yet. They need a free time, room or faculty member, or a rule relaxed.`;
     }
     case "get_unmet_preferences": {
       const up = toolResult.rawResult as { unmetPreferences: unknown[] };
-      return `Detected ${up.unmetPreferences.length} unmet faculty preference(s)${facAlias ? ` for ${facAlias}` : ""}.`;
+      return `${up.unmetPreferences.length} faculty preference(s)${facAlias ? ` for ${facAlias}` : ""} could not be met.`;
     }
     case "get_faculty_load": {
       const fl = toolResult.rawResult as {
@@ -570,14 +588,14 @@ function synthesizeReplyFromToolResult(
         .slice(0, 4)
         .map((r) => `${r.roomCode} (${r.utilizationPct}%)`)
         .join(", ");
-      return `Room utilization across ${ru.roomUtilizations.length} college room(s): ${preview}.`;
+      return `How much of the available time each room is used (${ru.roomUtilizations.length} rooms): ${preview}.`;
     }
     case "find_alternative_slots": {
       const alt = toolResult.rawResult as {
         offeringCode: string;
         alternatives: Array<{ weekday: string; startMin: number; roomCode: string }>;
       };
-      return `Found ${alt.alternatives.length} conflict-free alternative slot(s) for ${alt.offeringCode}.`;
+      return `Found ${alt.alternatives.length} other free time(s) for ${describeOffering(alt.offeringCode) ?? alt.offeringCode}.`;
     }
     case "get_recommendations": {
       const rec = toolResult.rawResult as {
@@ -600,14 +618,10 @@ function synthesizeReplyFromToolResult(
       const alias = d.facultyCode
         ? state.faculty.get(d.facultyCode)?.alias ?? d.facultyCode
         : "college rule";
-      return `Added a scheduling directive (${d.type}) for ${alias}${d.weekday ? ` on ${d.weekday}` : ""}. Generate the optimal schedule again to apply it.`;
+      return `Added a rule for ${alias}${d.weekday ? ` on ${titleCaseDay(d.weekday)}` : ""}. Generate the optimal schedule again to apply it.`;
     }
     case "generate_schedule": {
-      const g = toolResult.rawResult as {
-        candidateScheduleIds: string[];
-        status: string;
-      };
-      return `Generated the optimal schedule (${g.status}). Review it and its Evaluation on the Schedules page; it becomes official only when the Dean accepts it.`;
+      return "Generated the optimal schedule. Review it and its Evaluation on the Schedules page; it becomes official only when the Dean accepts it.";
     }
     case "propose_change": {
       const p = toolResult.rawResult as {
@@ -616,7 +630,7 @@ function synthesizeReplyFromToolResult(
         valid: boolean;
         qualityDelta: number;
       };
-      return `Created change proposal: ${p.summary}. Conflict check: ${p.valid ? "no conflicts" : "has conflicts"} (quality change ${p.qualityDelta >= 0 ? "+" : ""}${p.qualityDelta}). Use the Apply or Reject button on the proposal card to confirm.`;
+      return `Proposed change: ${p.summary}. ${p.valid ? "It causes no conflicts" : "It would cause conflicts"}, and the quality score would change by ${p.qualityDelta >= 0 ? "+" : ""}${p.qualityDelta}. Review it under Proposals to apply or reject it.`;
     }
   }
 }
@@ -773,14 +787,24 @@ export async function runAiAssistantTurn(
         egressPayloadId: live.egressPayloadId,
       };
     } catch (error) {
-      // Never surface provider errors (they may echo request text); answer
-      // with the built-in assistant instead.
+      // Never surface provider errors (they may echo request text). The
+      // built-in assistant no longer answers in the AI's place: its keyword
+      // answers did not fit the question. The message is taken back and the
+      // chat waits and tries again until the AI is reachable. Nothing from the
+      // failed attempt is saved: the request's unit of work is discarded.
       logger.warn("ai_provider_failed", {
         provider: config.provider,
         model: config.model,
         error: error instanceof Error ? error.name : "unknown",
       });
-      return runOfflineTurn(input, conv, userMsg, actor, PROVIDER_FALLBACK_NOTE);
+      conv.messages = conv.messages.filter((m) => m.id !== userMsg.id);
+      if (!request.conversationId && conv.messages.length === 0) state.conversations.delete(conv.id);
+      throw new AppError(
+        "AI_UNAVAILABLE",
+        "The AI could not be reached. The message was not sent; the chat tries again.",
+        503,
+        { retryable: true },
+      );
     }
   }
 
@@ -853,6 +877,11 @@ export function revertConversation(
   return { conversationId, prompt, removed };
 }
 
+/** "MONDAY" → "Monday". */
+function titleCaseDay(day: string): string {
+  return day.charAt(0) + day.slice(1).toLowerCase();
+}
+
 function appendAssistantMessage(
   conv: ConversationRecord,
   content: string,
@@ -862,7 +891,8 @@ function appendAssistantMessage(
     id: crypto.randomUUID(),
     conversationId: conv.id,
     role: "assistant",
-    content,
+    // Internal codes left in a reply are rewritten into plain words.
+    content: plainReply(content),
     parts,
     createdAt: new Date().toISOString(),
   };
@@ -883,6 +913,9 @@ async function runOfflineTurn(
   actor: string,
   note?: string,
 ): Promise<ChatTurnResponse> {
+  if (ADD_RULES_REQUEST.test(input.prompt)) {
+    return runOfflineTextTurn(input, conv, userMsg, OFFLINE_ADD_RULES_REPLY, note);
+  }
   if (isDocumentationQuestion(input.prompt)) {
     const [best] = searchKnowledge(input.prompt, { limit: 1, minScore: 4 });
     if (best) return runOfflineKnowledgeTurn(input, conv, userMsg, best, note);
@@ -947,7 +980,19 @@ async function runOfflineKnowledgeTurn(
   hit: KnowledgeHit,
   note?: string,
 ): Promise<ChatTurnResponse> {
+  // The reply itself opens with "From the <document> (<section>)".
   const reply = `From the ${hit.source} (${hit.section}):\n\n${focusExcerpt(hit.text, input.prompt)}`;
+  return runOfflineTextTurn(input, conv, userMsg, reply, note);
+}
+
+/** A built-in reply that needs no tool. */
+async function runOfflineTextTurn(
+  input: ChatTurnInput,
+  conv: ConversationRecord,
+  userMsg: MessageRecord,
+  reply: string,
+  note?: string,
+): Promise<ChatTurnResponse> {
   const gwRes = await invokeLlmThroughPrivacyGateway({
     provider: input.provider,
     model: note ? "offline-fallback" : undefined,
@@ -956,7 +1001,6 @@ async function runOfflineKnowledgeTurn(
     synthesizedAssistantReply: reply,
   });
   const content = note ? `${gwRes.restoredReply}${note}` : gwRes.restoredReply;
-  // The reply itself opens with "From the <document> (<section>)".
   const assistantMsg = appendAssistantMessage(conv, content, []);
   return {
     conversationId: conv.id,

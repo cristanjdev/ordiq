@@ -35,8 +35,19 @@ from engine.domain.models import (
     UnscheduledMeetingResult,
     UnscheduledReasonCode,
     Weekday,
+    day_pairs_apply,
     is_lower_year_evening,
+    overflow_penalty,
+    preferred_cost,
+    preferred_day_pairs,
     preferred_days_by_faculty,
+    preferred_faculty_breaches,
+    preferred_faculty_room_avoids,
+    preferred_faculty_time_breaches,
+    preferred_room_breaches,
+    preferred_time_breaches,
+    room_fits_offering,
+    section_time_blocked,
     time_preference_met,
 )
 from engine.domain.spread import SPREAD_PENALTY_FACTOR, daytime_peak_target
@@ -257,6 +268,17 @@ class _AvailabilityIndex:
             for fb in self._problem.fixed_blocks
         )
         if ok:
+            ok = (
+                section_time_blocked(
+                    self._hard_directives,
+                    self._year_by_section.get(sec_code),
+                    day,
+                    start_min,
+                    end_min,
+                )
+                is None
+            )
+        if ok:
             for d in self._hard_directives:
                 if (
                     d.type == DirectiveType.SECTION_TIME_WINDOW
@@ -363,11 +385,25 @@ def _time_penalty(
     # SC-16: Very early starts
     if start_min <= 450:
         pen += weights.get(SoftConstraintCode.SC_16, 7.0) * 0.25
-    return round(pen * 10)
+    # Overflow days (OVERFLOW_DAY): used only when the other days are full.
+    # Preferred no-class periods and section or year-level hours.
+    preferred = sum(
+        preferred_cost(d)
+        for d in preferred_time_breaches(
+            problem.directives,
+            off.section_code,
+            sec.year_level if sec else None,
+            day,
+            start_min,
+            end_min,
+        )
+    )
+    return round(pen * 10) + overflow_penalty(problem.directives, day) + preferred
 
 
 def _room_penalty(
     problem: Problem,
+    off: OfferingModel,
     sec: SectionModel | None,
     room: RoomModel | None,
     prior_entry: ScheduledMeetingEntry | None,
@@ -383,7 +419,14 @@ def _room_penalty(
         excess = room.capacity - sec.student_count
         if excess > 20:
             pen += ((excess - 20) / 10.0) * (weights.get(SoftConstraintCode.SC_08, 6.0) * 0.4)
-    return round(pen * 10)
+    # Preferred room directives (avoid or require a room).
+    preferred = 0
+    if room is not None:
+        preferred = sum(
+            preferred_cost(d)
+            for d in preferred_room_breaches(problem.directives, off.code, room.code)
+        )
+    return round(pen * 10) + preferred
 
 
 def _faculty_penalty(
@@ -402,7 +445,12 @@ def _faculty_penalty(
     fit = problem.ml_fit_scores.get(f"{fac_code}:{off.subject_code}")
     if fit is not None:
         pen += max(0.0, 1.0 - fit) * weights.get(SoftConstraintCode.SC_07, 8.0)
-    return round(pen * 10)
+    # Preferred faculty assignments (ASSIGN_FACULTY).
+    preferred = sum(
+        preferred_cost(d)
+        for d in preferred_faculty_breaches(problem.directives, off.code, fac_code)
+    )
+    return round(pen * 10) + preferred
 
 
 @dataclass
@@ -466,6 +514,7 @@ def solve_problem(
 
     sec_map = {s.code: s for s in problem.sections}
     fac_map = {f.code: f for f in problem.faculty if f.status == "ACTIVE"}
+    generic_faculty = {f.code for f in problem.faculty if f.generic}
     room_map = {r.code: r for r in problem.rooms if r.status == "ACTIVE"}
     subj_map = {s.code: s for s in problem.subjects}
     off_by_code = {o.code: o for o in problem.offerings}
@@ -537,7 +586,7 @@ def solve_problem(
         fitting_rooms_by_off[off.code] = [
             r.code
             for r in room_map.values()
-            if r.type == off.required_room_type and r.capacity >= req_cap
+            if room_fits_offering(r, off) and r.capacity >= req_cap
         ]
 
     horizon = len(WEEKDAY_ORDER) * DAY_MINUTES
@@ -558,6 +607,10 @@ def solve_problem(
     sec_intervals: dict[str, list[cp_model.IntervalVar]] = defaultdict(list)
     fac_minute_terms: dict[str, list[cp_model.LinearExpr]] = defaultdict(list)
     fac_unit_terms: dict[str, list[cp_model.LinearExpr]] = defaultdict(list)
+    # Preferred DAY_PAIRS miss literals, with the day choices that set them.
+    day_pair_misses: list[
+        tuple[cp_model.IntVar, list[tuple[list[cp_model.IntVar], list[cp_model.IntVar]]]]
+    ] = []
 
     def build_meeting(
         off: OfferingModel,
@@ -610,6 +663,9 @@ def solve_problem(
             model.new_optional_fixed_size_interval_var(start, dur, sched, f"sec_{off.code}_{m_idx}")
         )
         for f, x in x_vars.items():
+            if f in generic_faculty:
+                # A generic label (TBA, PE FACULTY) is not one person.
+                continue
             fac_intervals[f].append(
                 model.new_optional_fixed_size_interval_var(
                     start, dur, x, f"fac_{off.code}_{m_idx}_{f}"
@@ -638,7 +694,7 @@ def solve_problem(
             if pen:
                 objective_terms.append(pen * t)
         for r, y in y_vars.items():
-            pen = _room_penalty(problem, sec, room_map.get(r), prior)
+            pen = _room_penalty(problem, off, sec, room_map.get(r), prior)
             if pen:
                 objective_terms.append(pen * y)
         for f, x in x_vars.items():
@@ -685,6 +741,43 @@ def solve_problem(
                     t for (d, _s, _e), t in zip(times, t_vars, strict=True) if d.value not in days
                 ]
                 add_pref(f, x, "PREFERRED_DAY", round(w_sc01 * 0.5 * 10), hits)
+
+        # Preferred Dean directives that depend on two choices: a faculty member's
+        # day off or teaching hours (faculty x time), and a room avoided for one
+        # faculty member (faculty x room). They count with the department's
+        # priorities, not with the faculty preferences of the second pass.
+        def add_preferred(
+            f: str, x: cp_model.IntVar, kind: str, pen: int, hits: list[cp_model.IntVar]
+        ) -> None:
+            if not hits or not pen:
+                return
+            z = model.new_bool_var(f"prefdir_{off.code}_{m_idx}_{f}_{kind}")
+            model.add(z >= x + sum(hits) - 1)
+            objective_terms.append(pen * z)
+            pref_terms.append((z, x, hits))
+
+        room_avoids = preferred_faculty_room_avoids(problem.directives, off.code)
+        for f, x in x_vars.items():
+            # Time options grouped by cost, so each cost level needs one literal.
+            by_cost: dict[int, list[cp_model.IntVar]] = defaultdict(list)
+            for (d, s, e), t in zip(times, t_vars, strict=True):
+                cost = sum(
+                    preferred_cost(rule)
+                    for rule in preferred_faculty_time_breaches(problem.directives, f, d, s, e)
+                )
+                if cost:
+                    by_cost[cost].append(t)
+            for cost, hits in by_cost.items():
+                add_preferred(f, x, f"time{cost}", cost, hits)
+            for rule in room_avoids:
+                if rule.faculty_code == f and rule.room_code in y_vars:
+                    add_preferred(
+                        f,
+                        x,
+                        f"room_{rule.room_code}",
+                        preferred_cost(rule),
+                        [y_vars[rule.room_code]],
+                    )
 
         day_bools: dict[Weekday, list[cp_model.IntVar]] = defaultdict(list)
         for (d, _s, _e), t in zip(times, t_vars, strict=True):
@@ -791,7 +884,8 @@ def solve_problem(
                 model.add(sum(f_vars.values()) >= mv.sched)
             units_tenths = round(units_of(off) * 10)
             for f, v in f_vars.items():
-                fac_unit_terms[f].append(units_tenths * v)
+                if f not in generic_faculty:
+                    fac_unit_terms[f].append(units_tenths * v)
 
         # HC-13: distinct, ordered weekdays across meetings of the same offering
         all_mv = [meetings[(off.code, m)] for m in range(off.meetings_per_week)]
@@ -805,6 +899,50 @@ def solve_problem(
                     model.add(cur.day_expr + 1 <= nxt.day_expr).only_enforce_if(
                         [cur.sched, nxt.sched]
                     )
+            # DAY_PAIRS: twice a week means Monday-Wednesday or Tuesday-Thursday.
+            if day_pairs_apply(problem.directives, off):
+                pair_a, pair_b = all_mv
+                firsts = {Weekday.MONDAY, Weekday.TUESDAY}
+                seconds = {Weekday.WEDNESDAY, Weekday.THURSDAY}
+                for mv, keep in ((pair_a, firsts), (pair_b, seconds)):
+                    for day, ts in mv.day_bools.items():
+                        if day not in keep:
+                            for t in ts:
+                                model.add(t == 0)
+                if pair_a.start is not None and pair_b.start is not None:
+                    model.add(pair_b.day_expr == pair_a.day_expr + 2).only_enforce_if(
+                        [pair_a.sched, pair_b.sched]
+                    )
+
+            # Preferred DAY_PAIRS: the same pattern, at a cost instead of a rule.
+            elif len(all_mv) == 2 and (pair_rule := preferred_day_pairs(problem.directives, off)):
+                pair_a, pair_b = all_mv
+                cost = preferred_cost(pair_rule)
+                for mv, keep in (
+                    (pair_a, {Weekday.MONDAY, Weekday.TUESDAY}),
+                    (pair_b, {Weekday.WEDNESDAY, Weekday.THURSDAY}),
+                ):
+                    for day, ts in mv.day_bools.items():
+                        if day not in keep:
+                            objective_terms.extend(cost * t for t in ts)
+                # Monday with Thursday, or Tuesday with Wednesday, is not a pair.
+                crossed = [
+                    (
+                        pair_a.day_bools.get(Weekday.MONDAY, []),
+                        pair_b.day_bools.get(Weekday.THURSDAY, []),
+                    ),
+                    (
+                        pair_a.day_bools.get(Weekday.TUESDAY, []),
+                        pair_b.day_bools.get(Weekday.WEDNESDAY, []),
+                    ),
+                ]
+                crossed = [(a, b) for a, b in crossed if a and b]
+                if crossed:
+                    miss = model.new_bool_var(f"daypair_{off.code}")
+                    for a, b in crossed:
+                        model.add(miss >= sum(a) + sum(b) - 1)
+                    objective_terms.append(cost * miss)
+                    day_pair_misses.append((miss, crossed))
 
     # HC-01, HC-02, HC-03: NoOverlap per faculty, room, and section
     for ivs in (*fac_intervals.values(), *room_intervals.values(), *sec_intervals.values()):
@@ -856,6 +994,14 @@ def solve_problem(
         value = max(0, used - peak_target)
         hints[excess.index] = (excess, value)
         model.add_hint(excess, value)
+
+    def hinted(lit: cp_model.IntVar) -> bool:
+        return lit.index in hints and bool(hints[lit.index][1])
+
+    for miss, crossed in day_pair_misses:
+        missed = int(any(any(map(hinted, a)) and any(map(hinted, b)) for a, b in crossed))
+        hints[miss.index] = (miss, missed)
+        model.add_hint(miss, missed)
 
     department_objective = sum(objective_terms)
     model.minimize(department_objective)
@@ -1209,7 +1355,7 @@ def find_alternative_slots(req: AlternativesRequest) -> AlternativesResponse:
     cand_rooms = [
         r.code
         for r in problem.rooms
-        if r.status == "ACTIVE" and r.type == off.required_room_type and r.capacity >= req_cap
+        if r.status == "ACTIVE" and room_fits_offering(r, off) and r.capacity >= req_cap
     ]
     qual_facs = [
         q.faculty_code for q in problem.qualifications if q.subject_code == off.subject_code

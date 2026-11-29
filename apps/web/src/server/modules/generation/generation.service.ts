@@ -1,3 +1,4 @@
+import { isGenericFacultyLabel } from "@/lib/generic-faculty";
 import type {
   EngineProblem,
   EngineScheduledMeetingEntry,
@@ -193,6 +194,7 @@ export function buildProblemSnapshot(
       program_code: f.programCode,
       employment_type: f.employmentType,
       specialization: f.specialization,
+      generic: isGenericFacultyLabel(f.name),
       max_load_units: f.maxLoadUnits,
       max_load_hours: f.maxLoadHours,
       status: f.status,
@@ -218,6 +220,7 @@ export function buildProblemSnapshot(
       code: r.code,
       name: r.name,
       type: r.type,
+      facility_type: r.facilityType,
       capacity: r.capacity,
       status: r.status,
     })),
@@ -232,6 +235,10 @@ export function buildProblemSnapshot(
         minutes_per_meeting: o.minutesPerMeeting,
         meeting_pattern: o.meetingPattern,
         required_room_type: o.requiredRoomType,
+        required_facility_type:
+          o.component === "LAB"
+            ? (store.subjects.get(o.subjectCode)?.requiredFacilityType ?? null)
+            : null,
         preassigned_faculty_code: o.preassignedFacultyCode,
         combined_class_group: o.combinedClassGroup,
       })),
@@ -270,6 +277,7 @@ export function buildProblemSnapshot(
       section_code: d.sectionCode,
       room_code: d.roomCode,
       offering_code: d.offeringCode,
+      year_level: d.yearLevel,
       weekday: d.weekday,
       start_min: d.startMin,
       end_min: d.endMin,

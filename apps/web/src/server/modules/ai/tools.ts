@@ -25,6 +25,7 @@ import {
   compareCandidateSchedules,
   getMeetingAlternatives,
 } from "../schedules/schedules.service";
+import { directiveInputSchema } from "../directives/directives.service";
 import { serializeToolResultForLlm } from "./privacy-gateway";
 
 const engineClient = createEngineClient();
@@ -141,12 +142,17 @@ export const AiToolSchemas = {
       "PIN_MEETING",
       "ASSIGN_FACULTY",
       "SET_WEIGHT",
+      "NO_CLASS_PERIOD",
+      "YEAR_LEVEL_TIME_WINDOW",
+      "OVERFLOW_DAY",
+      "DAY_PAIRS",
     ]),
     hardness: z.enum(["HARD", "SOFT"]).default("SOFT"),
     facultyCode: z.string().nullable().optional(),
     sectionCode: z.string().nullable().optional(),
     roomCode: z.string().nullable().optional(),
     offeringCode: z.string().nullable().optional(),
+    yearLevel: z.number().int().min(1).max(5).nullable().optional(),
     weekday: WeekdayEnum.nullable().optional(),
     startMin: z.number().int().nullable().optional(),
     endMin: z.number().int().nullable().optional(),
@@ -564,6 +570,24 @@ export async function executeAiTool(
 
     case "add_directive": {
       const args = AiToolSchemas.add_directive.parse(rawArgs);
+      // A rule missing a required detail (the year level, the hours, the day)
+      // is not added; the assistant is told what is missing so it can ask.
+      if (args.type !== "PIN_MEETING" && args.type !== "SET_WEIGHT") {
+        const checked = directiveInputSchema.safeParse({ ...args, weight: args.weight });
+        if (!checked.success) {
+          const payload = {
+            added: false,
+            type: args.type,
+            message: checked.error.issues.map((i) => i.message).join(" "),
+          };
+          return {
+            toolName,
+            rawResult: payload,
+            sanitizedResultForLlm: serializeToolResultForLlm(payload),
+            structuredPart: { kind: "directive_card", title: "Rule not added", data: payload },
+          };
+        }
+      }
       const directive = await addDirective({
         termCode: args.termCode,
         type: args.type,
@@ -573,6 +597,7 @@ export async function executeAiTool(
         sectionCode: args.sectionCode ?? null,
         roomCode: args.roomCode ?? null,
         offeringCode: args.offeringCode ?? null,
+        yearLevel: args.yearLevel ?? null,
         weekday: (args.weekday as Weekday | null | undefined) ?? null,
         startMin: args.startMin ?? null,
         endMin: args.endMin ?? null,
@@ -580,11 +605,13 @@ export async function executeAiTool(
         createdBy: actor,
       });
       const payload = {
+        added: true,
         directiveId: directive.id,
         termCode: directive.termCode,
         type: directive.type,
         hardness: directive.hardness,
         facultyCode: directive.facultyCode,
+        yearLevel: directive.yearLevel,
         weekday: directive.weekday,
         startMin: directive.startMin,
         endMin: directive.endMin,
